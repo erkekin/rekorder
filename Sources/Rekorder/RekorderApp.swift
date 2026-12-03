@@ -1,0 +1,60 @@
+import SwiftUI
+import AppKit
+
+@main
+struct RekorderApp: App {
+    @StateObject private var settings: RecordingSettings
+    @StateObject private var deviceMonitor: AudioDeviceMonitor
+    @StateObject private var coordinator: RecordingCoordinator
+
+    init() {
+        let settings = RecordingSettings()
+        let monitor = AudioDeviceMonitor()
+        let coordinator = RecordingCoordinator(settings: settings, deviceMonitor: monitor)
+
+        _settings = StateObject(wrappedValue: settings)
+        _deviceMonitor = StateObject(wrappedValue: monitor)
+        _coordinator = StateObject(wrappedValue: coordinator)
+
+        // Ensure app runs as a standard macOS foreground app with Dock icon & menu bar
+        NSApplication.shared.setActivationPolicy(.regular)
+    }
+
+    var body: some Scene {
+        WindowGroup("Rekorder", id: "main") {
+            MainRecorderView(
+                coordinator: coordinator,
+                settings: settings,
+                deviceMonitor: deviceMonitor
+            )
+            .fixedSize()
+        }
+        .windowResizability(.contentSize)
+
+        Window("Recordings", id: "recordings") {
+            RecordingsLibraryView(coordinator: coordinator)
+        }
+        .defaultSize(width: 560, height: 440)
+
+        Settings {
+            SettingsView(settings: settings)
+        }
+
+        MenuBarExtra {
+            MenuBarView(coordinator: coordinator, settings: settings)
+        } label: {
+            if coordinator.state == .recording {
+                HStack(spacing: 4) {
+                    Image(systemName: "record.circle.fill")
+                    Text(coordinator.formattedElapsedTime)
+                        .monospacedDigit()
+                }
+            } else if coordinator.state == .paused {
+                Image(systemName: "pause.circle.fill")
+            } else {
+                Image(systemName: "waveform.circle")
+            }
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
