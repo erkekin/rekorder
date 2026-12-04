@@ -2,17 +2,21 @@
 
 A lightweight, native macOS audio recorder built with SwiftUI and **Core Audio Process Taps** (`AudioHardwareCreateProcessTap`) — capture **System Audio** and **Microphone** directly on macOS 15+ without installing any virtual audio drivers (no BlackHole, Soundflower, or Multi-Output Device hacks).
 
-Designed to work seamlessly while listening on **AirPods** or any Bluetooth headphones.
+Designed to work seamlessly while listening on **AirPods** or any Bluetooth headphones, with automatic meeting detection and hands-free auto-stop.
 
 ## Screenshots
 
-| Main Recorder | Settings |
+| Main Recorder | Recording Settings |
 | :---: | :---: |
 | ![Rekorder Main Window](docs/screenshots/main-window.png) | ![Rekorder Settings](docs/screenshots/settings.png) |
 
-| Recordings Manager |
+| Meeting Detection Settings | Recordings Manager |
+| :---: | :---: |
+| ![Rekorder Meeting Settings](docs/screenshots/meeting-settings.png) | ![Rekorder Recordings Manager](docs/screenshots/recordings-library.png) |
+
+| Floating Meeting Prompt |
 | :---: |
-| ![Rekorder Recordings Manager](docs/screenshots/recordings-library.png) |
+| ![Rekorder Floating Meeting Prompt](docs/screenshots/meeting-prompt.png) |
 
 ## Features
 
@@ -20,12 +24,16 @@ Designed to work seamlessly while listening on **AirPods** or any Bluetooth head
 - **AirPods Stereo Quality Protection**:
   - Recording **System Audio only** keeps AirPods in full-quality **A2DP stereo**.
   - Recording **System Audio + Microphone** automatically prefers your Mac's built-in mic (configurable in Settings) so macOS doesn't downgrade AirPods to low-bandwidth hands-free (HFP) mode.
-  - Independent `AVAudioConverter` resampling lets you safely mix mismatched sample rates (e.g., 48 kHz stereo system audio + 16/24 kHz mono Bluetooth mic) if you choose the AirPods mic.
+  - Direct Core Audio IOProc microphone capture (instead of `AVAudioEngine`) avoids configuration-change stops when switching input devices, and independent `AVAudioConverter` resampling cleanly mixes mismatched sample rates (e.g., 48 kHz stereo system audio + 16/24 kHz mono Bluetooth mic).
+- **Automatic Meeting Detection & Recording**:
+  - Watches for apps using the microphone (live mic-activity status is shown in both the main window and menu bar).
+  - When a configured meeting app (Zoom, Microsoft Teams, Slack, Webex, FaceTime, or a browser) holds the microphone for 3 seconds, a non-activating floating prompt offers to start recording — or starts immediately without asking if you enable **Auto-Start** in Settings.
+  - **Smart Auto-Stop**: Recordings started via meeting detection stop automatically once the meeting app releases the microphone and system audio has been quiet for 20 seconds, or after a configurable stretch of total silence (30s–10m, or never). A floating notice lets you reveal the saved file in Finder right away.
+  - **Editable Meeting App List**: Add or remove apps in **Settings → Meetings** by picking from apps currently using the microphone, choosing any `.app` from `/Applications`, or restoring defaults.
 - **Merged or Separate Tracks**: Record System Audio and Microphone into a **Merged** stereo file, **Separate** `(System)` / `(Mic)` files, or **Both**.
 - **Flexible Formats**: Export **M4A (AAC 192 kbps)** or **WAV (24-bit Lossless PCM)** at **44.1 kHz** or **48 kHz**.
 - **Built-in Recordings Manager**: Browse past recordings organized by date (`~/Music/Rekorder/YYYY-MM-DD/`), play back with scrubber, rename, reveal in Finder, or move to Trash.
-- **Automatic Meeting Recording**: Notices when a meeting app (Zoom, Teams, Slack, Webex, FaceTime, or a browser) opens the microphone and offers to record — or starts on its own if you prefer. Recordings started this way stop automatically once the meeting app releases the microphone, or after a configurable stretch of silence. The list of meeting apps is editable in Settings.
-- **Menu Bar Controls**: Start, pause, resume, or stop recordings from anywhere in the menu bar (`⌘R` shortcut in main window).
+- **Menu Bar Controls**: Start, pause, resume, or stop recordings, toggle sources, and see or toggle meeting detection directly from the menu bar (`⌘R` shortcut in main window).
 - **100% Local & Private**: Zero external dependencies, zero telemetry, unlimited recording duration.
 
 ## Requirements
@@ -48,21 +56,23 @@ To install into `/Applications`:
 cp -R build/Rekorder.app /Applications/
 ```
 
-Run the app bundle rather than `swift run`: the permission prompts come from the bundle's `Info.plist`, and without them macOS delivers silence instead of audio.
+> **Note:** Run `build/Rekorder.app` rather than `swift run`. macOS permission prompts rely on the app bundle's `Info.plist`; running the bare binary skips the prompts and delivers silence instead of audio. Because the bundle is ad-hoc signed, macOS may ask for audio permissions again after a rebuild.
 
-To run the tests:
+## Testing
+
+Meeting detection debouncing, bundle ID matching, and auto-stop rules live in pure value types (`MeetingTracker.swift`) so they can be unit tested without audio hardware:
 
 ```bash
 swift test
 ```
 
-### Permissions
+## Permissions
 
 On first recording, macOS will ask for:
 - **System Audio Recording Only** (`NSAudioCaptureUsageDescription`) — required to tap system audio (does *not* require full Screen Recording permission).
 - **Microphone** (`NSMicrophoneUsageDescription`) — only requested when Microphone recording is enabled.
 
-Meeting detection needs no extra permission: it only reads which apps are using the microphone, not their audio.
+Meeting detection needs no extra permission: it only polls Core Audio's `kAudioProcessPropertyIsRunningInput` to see which apps are using the microphone, not their audio.
 
 ## Architecture
 
@@ -71,25 +81,30 @@ Sources/Rekorder/
 ├── Audio/
 │   ├── CoreAudioHelpers.swift      # Safe Core Audio property & process object helpers
 │   ├── SystemAudioTap.swift        # CATapDescription + private tap-only aggregate device
-│   ├── MicrophoneCapture.swift     # Core Audio IOProc input capture with device selection
+│   ├── MicrophoneCapture.swift     # Direct Core Audio IOProc input capture with device selection
 │   ├── AudioMixerWriter.swift      # Real-time AVAudioConverter resampler, mixer & M4A/WAV writer
 │   ├── RecordingCoordinator.swift  # Recording lifecycle, timer, permissions & library scanner
-│   ├── MeetingDetector.swift       # Polls which apps are using the microphone
-│   ├── MeetingTracker.swift        # Meeting start/end and auto-stop decisions (pure logic, unit tested)
-│   └── AutoRecordController.swift  # Prompts, auto-start and auto-stop for detected meetings
+│   ├── MeetingDetector.swift       # Polls Core Audio for apps currently using the microphone
+│   ├── MeetingTracker.swift        # Meeting start/end debounce & auto-stop policy (unit tested)
+│   └── AutoRecordController.swift  # Floating prompts, auto-start & auto-stop orchestration
 ├── Models/
-│   ├── RecordingModels.swift       # Settings, formats, track modes, recording metadata
+│   ├── RecordingModels.swift       # Settings, formats, track modes, meeting apps & recording metadata
 │   └── AudioDevices.swift          # Live Core Audio device monitor + AirPods detection
 ├── Playback/
 │   └── AudioPlayerManager.swift    # AVAudioPlayer playback for Recordings Manager
 └── Views/
-    ├── MainRecorderView.swift      # Main window with live dB meters & source toggles
+    ├── MainRecorderView.swift      # Main window with live dB meters, mic activity & source toggles
     ├── LevelMeterView.swift        # Segmented stereo level meter
     ├── RecordingsLibraryView.swift # Date-grouped recordings manager with inline player
-    ├── SettingsView.swift          # Output folder, format, track mode & AirPods guard
-    ├── MeetingSettingsView.swift   # Meeting detection options & editable meeting app list
-    ├── MeetingPromptPanel.swift    # Floating prompt for detected meetings and auto-stop notices
-    └── MenuBarView.swift           # Menu bar popover controls
+    ├── SettingsView.swift          # Tabbed settings (Recording & Meetings)
+    ├── MeetingSettingsView.swift   # Detection options, silence timeout & editable meeting app list
+    ├── MeetingPromptPanel.swift    # Non-activating floating prompt & auto-stop/failure notices
+    └── MenuBarView.swift           # Menu bar popover with recording & meeting detection controls
+
+Tests/RekorderTests/
+├── MeetingTrackerTests.swift       # Start/end debounce & meeting lifecycle tests
+├── AutoStopPolicyTests.swift       # Silence & post-meeting auto-stop policy tests
+└── MeetingAppTests.swift           # Bundle ID prefix matching tests
 ```
 
 ## License
