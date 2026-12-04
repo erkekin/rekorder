@@ -172,6 +172,12 @@ final class RecordingSettings: ObservableObject {
         }
     }
 
+    @Published var autoStartMeetingRecording: Bool {
+        didSet {
+            UserDefaults.standard.set(autoStartMeetingRecording, forKey: Keys.autoStartMeetingRecording)
+        }
+    }
+
     @Published var autoStopSilenceSeconds: Double {
         didSet {
             UserDefaults.standard.set(autoStopSilenceSeconds, forKey: Keys.autoStopSilenceSeconds)
@@ -189,6 +195,7 @@ final class RecordingSettings: ObservableObject {
         static let recordMicrophone = "rekorder.recordMicrophone"
         static let selectedMicUID = "rekorder.selectedMicUID"
         static let autoDetectMeetings = "rekorder.autoDetectMeetings"
+        static let autoStartMeetingRecording = "rekorder.autoStartMeetingRecording"
         static let autoStopSilenceSeconds = "rekorder.autoStopSilenceSeconds"
     }
 
@@ -255,6 +262,8 @@ final class RecordingSettings: ObservableObject {
         } else {
             self.autoDetectMeetings = true
         }
+
+        self.autoStartMeetingRecording = defaults.bool(forKey: Keys.autoStartMeetingRecording)
 
         if defaults.object(forKey: Keys.autoStopSilenceSeconds) != nil {
             self.autoStopSilenceSeconds = defaults.double(forKey: Keys.autoStopSilenceSeconds)

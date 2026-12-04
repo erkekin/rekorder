@@ -3,6 +3,7 @@ import SwiftUI
 struct MenuBarView: View {
     @ObservedObject var coordinator: RecordingCoordinator
     @ObservedObject var settings: RecordingSettings
+    @ObservedObject var meetingDetector: MeetingDetector
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -51,6 +52,15 @@ struct MenuBarView: View {
                 .disabled(coordinator.state != .idle)
             Toggle("Microphone", isOn: $settings.recordMicrophone)
                 .disabled(coordinator.state != .idle)
+
+            Divider()
+
+            Toggle("Detect Meetings", isOn: $settings.autoDetectMeetings)
+            if settings.autoDetectMeetings {
+                Text(meetingDetector.activeMeeting.map { "Meeting detected: \($0.appName)" } ?? "Watching for meetings")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             Divider()
 

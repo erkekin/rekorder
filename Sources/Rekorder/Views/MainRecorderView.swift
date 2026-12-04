@@ -126,6 +126,9 @@ struct MainRecorderView: View {
 
     private var micActivityRow: some View {
         let clients = meetingDetector.micClients
+        var seenNames = Set<String>()
+        let names = clients.map(\.name).filter { seenNames.insert($0).inserted }
+        let idleText = settings.autoDetectMeetings ? "Watching for meetings" : "No other app is using the microphone"
         return HStack(alignment: .top, spacing: 8) {
             Image(systemName: clients.isEmpty ? "mic.slash" : "mic.fill")
                 .font(.caption)
@@ -136,13 +139,11 @@ struct MainRecorderView: View {
                     Text("Meeting detected: \(meeting.appName)")
                         .font(.caption2.weight(.semibold))
                 }
-                Text(clients.isEmpty
-                     ? "No other app is using the microphone"
-                     : "Mic in use by: " + clients.map(\.label).joined(separator: ", "))
+                Text(clients.isEmpty ? idleText : "Mic in use by: " + names.joined(separator: ", "))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                    .help(clients.map(\.label).joined(separator: "\n"))
             }
             Spacer()
         }

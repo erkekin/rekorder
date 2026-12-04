@@ -51,7 +51,7 @@ struct RekorderApp: App {
         }
 
         MenuBarExtra {
-            MenuBarView(coordinator: coordinator, settings: settings)
+            MenuBarView(coordinator: coordinator, settings: settings, meetingDetector: meetingDetector)
         } label: {
             if coordinator.state == .recording {
                 HStack(spacing: 4) {

@@ -53,6 +53,11 @@ final class AutoRecordController: ObservableObject {
         prompt.close()
         guard let meeting, settings.autoDetectMeetings, coordinator.state == .idle else { return }
 
+        if settings.autoStartMeetingRecording {
+            startAutoRecording(announcing: meeting)
+            return
+        }
+
         prompt.show(
             MeetingPromptContent(
                 systemImage: "record.circle.fill",
@@ -70,13 +75,60 @@ final class AutoRecordController: ObservableObject {
         )
     }
 
-    private func startAutoRecording() {
+    private func startAutoRecording(announcing meeting: DetectedMeeting? = nil) {
         prompt.close()
         Task {
             await coordinator.startRecording()
-            guard coordinator.state == .recording else { return }
+            guard coordinator.state == .recording else {
+                showStartFailure()
+                return
+            }
             beginAutoStopWatch()
+            if let meeting {
+                showStartedNotice(for: meeting)
+            }
         }
+    }
+
+    private func showStartedNotice(for meeting: DetectedMeeting) {
+        prompt.show(
+            MeetingPromptContent(
+                systemImage: "record.circle.fill",
+                title: "Recording started",
+                subtitle: "\(meeting.appName) is using the microphone.",
+                secondaryTitle: "OK",
+                primaryTitle: "Stop",
+                autoCloseAfter: 15
+            ),
+            onPrimary: { [weak self] in
+                self?.prompt.close()
+                self?.coordinator.stopRecording()
+            },
+            onSecondary: { [weak self] in
+                self?.prompt.close()
+            }
+        )
+    }
+
+    private func showStartFailure() {
+        guard let message = coordinator.errorMessage else { return }
+        prompt.show(
+            MeetingPromptContent(
+                systemImage: "exclamationmark.triangle.fill",
+                title: "Could not start recording",
+                subtitle: message,
+                secondaryTitle: "OK",
+                primaryTitle: "Open Rekorder",
+                autoCloseAfter: 30
+            ),
+            onPrimary: { [weak self] in
+                self?.prompt.close()
+                NSApp.activate(ignoringOtherApps: true)
+            },
+            onSecondary: { [weak self] in
+                self?.prompt.close()
+            }
+        )
     }
 
     private func beginAutoStopWatch() {
@@ -131,13 +183,23 @@ final class AutoRecordController: ObservableObject {
             onPrimary: { [weak self] in
                 self?.prompt.close()
                 if let savedURL {
-                    NSWorkspace.shared.activateFileViewerSelecting([savedURL])
+                    self?.revealInFinder(savedURL)
                 }
             },
             onSecondary: { [weak self] in
                 self?.prompt.close()
             }
         )
+    }
+
+    private func revealInFinder(_ url: URL) {
+        NSApp.activate(ignoringOtherApps: true)
+        Task {
+            for _ in 0..<20 where !NSApp.isActive {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
     }
 
     static func describe(seconds: TimeInterval) -> String {

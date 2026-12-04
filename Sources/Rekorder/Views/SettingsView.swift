@@ -64,6 +64,9 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                Toggle("Start recording immediately, without asking", isOn: $settings.autoStartMeetingRecording)
+                    .disabled(!settings.autoDetectMeetings)
+
                 Picker("Stop after silence of", selection: $settings.autoStopSilenceSeconds) {
                     ForEach(silenceLimits, id: \.self) { seconds in
                         Text(seconds == 0 ? "Never" : AutoRecordController.describe(seconds: seconds)).tag(seconds)
@@ -75,7 +78,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 680)
+        .frame(width: 460, height: 720)
     }
 
     private func displayPath(_ url: URL) -> String {
