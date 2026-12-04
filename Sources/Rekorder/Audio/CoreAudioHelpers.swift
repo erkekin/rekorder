@@ -131,24 +131,46 @@ enum CoreAudioHelpers {
     }
 
     static func getAllDeviceIDs() -> [AudioObjectID] {
-        guard let size = try? getPropertyDataSize(
-            objectID: systemObjectID,
-            selector: kAudioHardwarePropertyDevices
-        ), size > 0 else {
+        getSystemObjectIDs(selector: kAudioHardwarePropertyDevices)
+    }
+
+    static func getProcessObjectIDs() -> [AudioObjectID] {
+        getSystemObjectIDs(selector: kAudioHardwarePropertyProcessObjectList)
+    }
+
+    static func processPID(for processObjectID: AudioObjectID) -> pid_t? {
+        try? getProperty(objectID: processObjectID, selector: kAudioProcessPropertyPID, defaultValue: pid_t(-1))
+    }
+
+    static func processBundleID(for processObjectID: AudioObjectID) -> String? {
+        getCFStringProperty(objectID: processObjectID, selector: kAudioProcessPropertyBundleID)
+    }
+
+    static func processIsRunningInput(_ processObjectID: AudioObjectID) -> Bool {
+        let running = try? getProperty(
+            objectID: processObjectID,
+            selector: kAudioProcessPropertyIsRunningInput,
+            defaultValue: UInt32(0)
+        )
+        return (running ?? 0) != 0
+    }
+
+    private static func getSystemObjectIDs(selector: AudioObjectPropertySelector) -> [AudioObjectID] {
+        guard let size = try? getPropertyDataSize(objectID: systemObjectID, selector: selector), size > 0 else {
             return []
         }
 
         let count = Int(size) / MemoryLayout<AudioObjectID>.size
-        var deviceIDs = Array(repeating: AudioObjectID(kAudioObjectUnknown), count: count)
+        var objectIDs = Array(repeating: AudioObjectID(kAudioObjectUnknown), count: count)
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDevices,
+            mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
         var mutableSize = size
-        let status = AudioObjectGetPropertyData(systemObjectID, &address, 0, nil, &mutableSize, &deviceIDs)
+        let status = AudioObjectGetPropertyData(systemObjectID, &address, 0, nil, &mutableSize, &objectIDs)
         guard status == noErr else { return [] }
-        return deviceIDs
+        return Array(objectIDs.prefix(Int(mutableSize) / MemoryLayout<AudioObjectID>.size))
     }
 
     static func deviceHasStreams(deviceID: AudioObjectID, scope: AudioObjectPropertyScope) -> Bool {

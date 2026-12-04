@@ -4,12 +4,14 @@ struct MainRecorderView: View {
     @ObservedObject var coordinator: RecordingCoordinator
     @ObservedObject var settings: RecordingSettings
     @ObservedObject var deviceMonitor: AudioDeviceMonitor
+    @ObservedObject var meetingDetector: MeetingDetector
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 16) {
             outputStatusBanner
+            micActivityRow
 
             VStack(spacing: 10) {
                 systemAudioCard
@@ -120,6 +122,25 @@ struct MainRecorderView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var micActivityRow: some View {
+        let clients = meetingDetector.micClients
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: clients.isEmpty ? "mic.slash" : "mic.fill")
+                .font(.caption)
+                .foregroundStyle(clients.isEmpty ? Color.secondary : Color.orange)
+                .frame(width: 24)
+            Text(clients.isEmpty
+                 ? "No other app is using the microphone"
+                 : "Mic in use by: " + clients.map(\.label).joined(separator: ", "))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            Spacer()
+        }
+        .padding(.horizontal, 12)
     }
 
     private var systemAudioCard: some View {

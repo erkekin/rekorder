@@ -6,6 +6,7 @@ struct RekorderApp: App {
     @StateObject private var settings: RecordingSettings
     @StateObject private var deviceMonitor: AudioDeviceMonitor
     @StateObject private var coordinator: RecordingCoordinator
+    @StateObject private var meetingDetector = MeetingDetector()
 
     init() {
         let settings = RecordingSettings()
@@ -25,7 +26,8 @@ struct RekorderApp: App {
             MainRecorderView(
                 coordinator: coordinator,
                 settings: settings,
-                deviceMonitor: deviceMonitor
+                deviceMonitor: deviceMonitor,
+                meetingDetector: meetingDetector
             )
             .fixedSize()
         }
