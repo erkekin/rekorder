@@ -24,6 +24,7 @@ Designed to work seamlessly while listening on **AirPods** or any Bluetooth head
 - **Merged or Separate Tracks**: Record System Audio and Microphone into a **Merged** stereo file, **Separate** `(System)` / `(Mic)` files, or **Both**.
 - **Flexible Formats**: Export **M4A (AAC 192 kbps)** or **WAV (24-bit Lossless PCM)** at **44.1 kHz** or **48 kHz**.
 - **Built-in Recordings Manager**: Browse past recordings organized by date (`~/Music/Rekorder/YYYY-MM-DD/`), play back with scrubber, rename, reveal in Finder, or move to Trash.
+- **Automatic Meeting Recording**: Notices when a meeting app (Zoom, Teams, Slack, Webex, FaceTime, or a browser) opens the microphone and offers to record — or starts on its own if you prefer. Recordings started this way stop automatically once the meeting app releases the microphone, or after a configurable stretch of silence. The list of meeting apps is editable in Settings.
 - **Menu Bar Controls**: Start, pause, resume, or stop recordings from anywhere in the menu bar (`⌘R` shortcut in main window).
 - **100% Local & Private**: Zero external dependencies, zero telemetry, unlimited recording duration.
 
@@ -47,11 +48,21 @@ To install into `/Applications`:
 cp -R build/Rekorder.app /Applications/
 ```
 
+Run the app bundle rather than `swift run`: the permission prompts come from the bundle's `Info.plist`, and without them macOS delivers silence instead of audio.
+
+To run the tests:
+
+```bash
+swift test
+```
+
 ### Permissions
 
 On first recording, macOS will ask for:
 - **System Audio Recording Only** (`NSAudioCaptureUsageDescription`) — required to tap system audio (does *not* require full Screen Recording permission).
 - **Microphone** (`NSMicrophoneUsageDescription`) — only requested when Microphone recording is enabled.
+
+Meeting detection needs no extra permission: it only reads which apps are using the microphone, not their audio.
 
 ## Architecture
 
@@ -60,9 +71,12 @@ Sources/Rekorder/
 ├── Audio/
 │   ├── CoreAudioHelpers.swift      # Safe Core Audio property & process object helpers
 │   ├── SystemAudioTap.swift        # CATapDescription + private tap-only aggregate device
-│   ├── MicrophoneCapture.swift     # AVAudioEngine input capture with device selection
+│   ├── MicrophoneCapture.swift     # Core Audio IOProc input capture with device selection
 │   ├── AudioMixerWriter.swift      # Real-time AVAudioConverter resampler, mixer & M4A/WAV writer
-│   └── RecordingCoordinator.swift  # Recording lifecycle, timer, permissions & library scanner
+│   ├── RecordingCoordinator.swift  # Recording lifecycle, timer, permissions & library scanner
+│   ├── MeetingDetector.swift       # Polls which apps are using the microphone
+│   ├── MeetingTracker.swift        # Meeting start/end and auto-stop decisions (pure logic, unit tested)
+│   └── AutoRecordController.swift  # Prompts, auto-start and auto-stop for detected meetings
 ├── Models/
 │   ├── RecordingModels.swift       # Settings, formats, track modes, recording metadata
 │   └── AudioDevices.swift          # Live Core Audio device monitor + AirPods detection
@@ -73,6 +87,8 @@ Sources/Rekorder/
     ├── LevelMeterView.swift        # Segmented stereo level meter
     ├── RecordingsLibraryView.swift # Date-grouped recordings manager with inline player
     ├── SettingsView.swift          # Output folder, format, track mode & AirPods guard
+    ├── MeetingSettingsView.swift   # Meeting detection options & editable meeting app list
+    ├── MeetingPromptPanel.swift    # Floating prompt for detected meetings and auto-stop notices
     └── MenuBarView.swift           # Menu bar popover controls
 ```
 

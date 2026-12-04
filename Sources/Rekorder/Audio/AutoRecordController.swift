@@ -10,7 +10,6 @@ final class AutoRecordController: ObservableObject {
     private let prompt = MeetingPromptPanel()
     private var cancellables = Set<AnyCancellable>()
 
-    private let meetingEndedQuietPeriod: TimeInterval = 20
     private var isAutoStarted = false
     private var autoStopTimer: Timer?
 
@@ -151,19 +150,21 @@ final class AutoRecordController: ObservableObject {
 
     private func evaluateAutoStop() {
         guard isAutoStarted, coordinator.state == .recording else { return }
-        let now = Date()
 
-        if detector.activeMeeting == nil {
-            let lastSound = settings.recordSystemAudio ? coordinator.lastSystemSoundDate : coordinator.lastSoundDate
-            if now.timeIntervalSince(lastSound) >= meetingEndedQuietPeriod {
-                autoStop(reason: "The meeting app released the microphone.")
-                return
-            }
-        }
-
-        let silenceLimit = settings.autoStopSilenceSeconds
-        if silenceLimit > 0, now.timeIntervalSince(coordinator.lastSoundDate) >= silenceLimit {
-            autoStop(reason: "No sound for \(Self.describe(seconds: silenceLimit)).")
+        let reason = AutoStopPolicy(silenceLimit: settings.autoStopSilenceSeconds).reason(
+            now: Date(),
+            meetingActive: detector.activeMeeting != nil,
+            recordsSystemAudio: settings.recordSystemAudio,
+            lastSoundDate: coordinator.lastSoundDate,
+            lastSystemSoundDate: coordinator.lastSystemSoundDate
+        )
+        switch reason {
+        case .meetingEnded:
+            autoStop(reason: "The meeting app released the microphone.")
+        case .silence(let limit):
+            autoStop(reason: "No sound for \(Self.describe(seconds: limit)).")
+        case nil:
+            break
         }
     }
 

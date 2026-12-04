@@ -13,22 +13,14 @@ struct MicClient: Identifiable, Hashable {
     }
 }
 
-struct DetectedMeeting: Equatable {
-    let appName: String
-}
-
 @MainActor
 final class MeetingDetector: ObservableObject {
     @Published private(set) var micClients: [MicClient] = []
     @Published private(set) var activeMeeting: DetectedMeeting?
 
     private let settings: RecordingSettings
-    private let startDelay: TimeInterval = 3
-    private let endGracePeriod: TimeInterval = 5
-
+    private var tracker = MeetingTracker()
     private var pollTimer: Timer?
-    private var candidateSince: [String: Date] = [:]
-    private var activeMeetingLastSeen = Date.distantPast
 
     init(settings: RecordingSettings) {
         self.settings = settings
@@ -63,28 +55,13 @@ final class MeetingDetector: ObservableObject {
         if clients != micClients {
             micClients = clients
         }
-        updateActiveMeeting(appsOnMic: Set(clients.compactMap { settings.meetingAppName(forBundleID: $0.bundleID) }))
-    }
 
-    private func updateActiveMeeting(appsOnMic: Set<String>, now: Date = Date()) {
-        candidateSince = candidateSince.filter { appsOnMic.contains($0.key) }
-        for app in appsOnMic where candidateSince[app] == nil {
-            candidateSince[app] = now
-        }
-
-        if let current = activeMeeting {
-            if appsOnMic.contains(current.appName) {
-                activeMeetingLastSeen = now
-            } else if now.timeIntervalSince(activeMeetingLastSeen) >= endGracePeriod {
-                activeMeeting = nil
-            }
-        }
-
-        if activeMeeting == nil,
-           let earliest = candidateSince.min(by: { $0.value < $1.value }),
-           now.timeIntervalSince(earliest.value) >= startDelay {
-            activeMeetingLastSeen = now
-            activeMeeting = DetectedMeeting(appName: earliest.key)
+        tracker.update(
+            appsOnMic: Set(clients.compactMap { settings.meetingAppName(forBundleID: $0.bundleID) }),
+            now: Date()
+        )
+        if tracker.activeMeeting != activeMeeting {
+            activeMeeting = tracker.activeMeeting
         }
     }
 }

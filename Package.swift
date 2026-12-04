@@ -23,6 +23,14 @@ let package = Package(
                 .linkedFramework("Accelerate"),
                 .linkedFramework("AppKit")
             ]
+        ),
+        .testTarget(
+            name: "RekorderTests",
+            dependencies: ["Rekorder"],
+            path: "Tests/RekorderTests",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
         )
     ]
 )

@@ -316,7 +316,7 @@ final class RecordingSettings: ObservableObject {
     }
 
     func meetingAppName(forBundleID bundleID: String) -> String? {
-        meetingApps.first { !$0.bundleIDPrefix.isEmpty && bundleID.hasPrefix($0.bundleIDPrefix) }?.name
+        meetingApps.name(forBundleID: bundleID)
     }
 
     func ensureOutputDirectoryExists() throws {
