@@ -8,6 +8,7 @@ struct RekorderApp: App {
     @StateObject private var coordinator: RecordingCoordinator
     @StateObject private var meetingDetector: MeetingDetector
     @StateObject private var autoRecord: AutoRecordController
+    @StateObject private var remoteControl: RemoteControl
 
     init() {
         let settings = RecordingSettings()
@@ -24,6 +25,7 @@ struct RekorderApp: App {
             coordinator: coordinator,
             settings: settings
         ))
+        _remoteControl = StateObject(wrappedValue: RemoteControl(coordinator: coordinator, detector: detector))
 
         // Ensure app runs as a standard macOS foreground app with Dock icon & menu bar
         NSApplication.shared.setActivationPolicy(.regular)

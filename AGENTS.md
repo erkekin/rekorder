@@ -10,12 +10,13 @@ Native macOS (15+) audio recorder. Swift package, no third-party dependencies.
 - Run: `open build/Rekorder.app`
 - Command-line tool: built as `rekorder-cli`, bundled at `build/Rekorder.app/Contents/Helpers/rekorder`. During development run `.build/debug/rekorder-cli`.
 
-In a sandboxed agent shell SwiftPM cannot apply its own sandbox; add `--disable-sandbox` to `swift build` and `swift test`.
+In a sandboxed agent shell SwiftPM cannot apply its own sandbox; add `--disable-sandbox` to `swift build` and `swift test`. Such shells also forbid Unix domain sockets, so the `ControlSocketTests` that need a server skip themselves there; run `swift test` in a normal terminal to exercise them.
 
 ## Layout
 
 - `Sources/Rekorder`: the app.
-- `Sources/RekorderCore`: code shared by the app and the command-line tool (recordings library, shared defaults, the tool's commands). The tool's logic lives here so tests can call it.
+- `Sources/RekorderCore`: code shared by the app and the command-line tool (recordings library, shared defaults, the control socket, the tool's commands). The tool's logic lives here so tests can call it.
+- The tool controls the running app over a Unix socket at `~/Library/Application Support/Rekorder/control.sock`: one JSON request line, one JSON reply line. `RemoteControl` in the app answers it. `last` and `list` read the recordings folder directly and need neither the app nor the socket.
 - `Sources/RekorderCLI`: a thin `main.swift` around `RekorderCommand.run`.
 
 ## Things to know

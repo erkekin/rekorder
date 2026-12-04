@@ -14,28 +14,84 @@ public struct RekorderCommandResult: Equatable {
     }
 }
 
+public struct RekorderEnvironment {
+    public var socketPath: String
+    public var launchApp: () -> Bool
+    public var launchTimeout: TimeInterval
+
+    public init(socketPath: String, launchApp: @escaping () -> Bool, launchTimeout: TimeInterval = 15) {
+        self.socketPath = socketPath
+        self.launchApp = launchApp
+        self.launchTimeout = launchTimeout
+    }
+
+    public static var live: RekorderEnvironment {
+        RekorderEnvironment(socketPath: ControlSocketPath.default, launchApp: launchInstalledApp)
+    }
+
+    private static func launchInstalledApp() -> Bool {
+        var arguments = ["-g", "-b", RekorderDefaults.bundleIdentifier]
+        if let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() {
+            var url = executable
+            while url.path != "/" {
+                if url.pathExtension == "app" {
+                    arguments = ["-g", url.path]
+                    break
+                }
+                url.deleteLastPathComponent()
+            }
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return false
+        }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+    }
+}
+
 public enum RekorderCommand {
     public static let usage = """
-    rekorder - query recordings made with the Rekorder app
+    rekorder - control the Rekorder app and query its recordings
 
     USAGE
       rekorder <command> [options]
 
-    COMMANDS
+    RECORDINGS (work without the app running)
       last                 Show the most recent recording and its audio files
       list                 List recordings, newest first
+
+    CONTROL (talk to the running app)
+      status               Show whether Rekorder is running and what it is doing
+      start                Start recording; opens Rekorder first if needed
+      stop                 Stop recording and report the saved file
+      pause                Pause the current recording
+      resume               Resume a paused recording
+
       help                 Show this help
 
     OPTIONS
       --json               Print machine-readable JSON
       --limit <n>          With list: show at most n recordings
-      --dir <path>         Look in this folder instead of the one set in the app
+      --dir <path>         With last and list: look in this folder instead of
+                           the one set in the app
+
+    EXIT CODES
+      0 success, 1 the command could not be carried out, 2 usage error,
+      3 Rekorder is not running
 
     A recording made with separate tracks has several files: main (the merged or
     only track), system (system audio) and microphone.
     """
 
-    public static func run(_ arguments: [String]) -> RekorderCommandResult {
+    public static func run(_ arguments: [String], environment: RekorderEnvironment = .live) -> RekorderCommandResult {
         var remaining = arguments
         var json = false
         var limit: Int?
@@ -95,8 +151,78 @@ public enum RekorderCommand {
             }
             return .success(json ? encode(recording) : describe(recording, includeRoles: true))
         default:
-            return .failure("Unknown command: \(command)\n\n\(usage)", exitCode: 2)
+            guard let controlCommand = ControlRequest.Command(rawValue: command) else {
+                return .failure("Unknown command: \(command)\n\n\(usage)", exitCode: 2)
+            }
+            return control(controlCommand, json: json, environment: environment)
         }
+    }
+
+    private static func control(
+        _ command: ControlRequest.Command,
+        json: Bool,
+        environment: RekorderEnvironment
+    ) -> RekorderCommandResult {
+        let request = ControlRequest(command: command)
+        let timeout: TimeInterval = command == .start ? 120 : 10
+
+        func send() throws -> ControlResponse {
+            try ControlClient.send(request, socketPath: environment.socketPath, timeout: timeout)
+        }
+
+        let response: ControlResponse
+        do {
+            do {
+                response = try send()
+            } catch ControlError.notRunning where command == .start {
+                guard environment.launchApp(), waitForApp(environment) else {
+                    throw ControlError.notRunning
+                }
+                response = try send()
+            }
+        } catch ControlError.notRunning {
+            if command == .status {
+                return .success(json ? encode(ControlResponse.notRunning) : ControlResponse.notRunning.message)
+            }
+            let message = command == .start
+                ? "Rekorder is not running and could not be opened."
+                : "Rekorder is not running."
+            return RekorderCommandResult(
+                output: json ? encode(ControlResponse(running: false, ok: false, message: message)) : "",
+                errorOutput: json ? "" : message,
+                exitCode: 3
+            )
+        } catch {
+            return .failure(error.localizedDescription, exitCode: 1)
+        }
+
+        if json {
+            return RekorderCommandResult(output: encode(response), errorOutput: "", exitCode: response.ok ? 0 : 1)
+        }
+        let text = describe(response, includeDetails: command == .status)
+        return response.ok ? .success(text) : .failure(text, exitCode: 1)
+    }
+
+    private static func waitForApp(_ environment: RekorderEnvironment) -> Bool {
+        let deadline = Date().addingTimeInterval(environment.launchTimeout)
+        repeat {
+            if (try? ControlClient.send(ControlRequest(command: .status), socketPath: environment.socketPath, timeout: 2)) != nil {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        return false
+    }
+
+    static func describe(_ response: ControlResponse, includeDetails: Bool) -> String {
+        var lines = [response.message]
+        if includeDetails, let meeting = response.meeting {
+            lines.append("Meeting detected: \(meeting)")
+        }
+        if let lastRecording = response.lastRecording {
+            lines.append("Last recording: \(lastRecording)")
+        }
+        return lines.joined(separator: "\n")
     }
 
     static func encode<Value: Encodable>(_ value: Value) -> String {
@@ -120,7 +246,7 @@ public enum RekorderCommand {
         return lines.joined(separator: "\n")
     }
 
-    static func formatDuration(_ duration: TimeInterval) -> String {
+    public static func formatDuration(_ duration: TimeInterval) -> String {
         let totalSeconds = Int(duration.rounded())
         let hours = totalSeconds / 3600
         let minutes = (totalSeconds % 3600) / 60
