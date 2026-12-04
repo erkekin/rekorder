@@ -25,6 +25,14 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 cp "$ROOT_DIR/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 
+CLI_PATH="$(dirname "$BIN_PATH")/rekorder-cli"
+if [[ ! -f "$CLI_PATH" ]]; then
+    echo "Error: Built command-line tool not found at $CLI_PATH" >&2
+    exit 1
+fi
+mkdir -p "$APP_BUNDLE/Contents/Helpers"
+cp "$CLI_PATH" "$APP_BUNDLE/Contents/Helpers/rekorder"
+
 # Generate AppIcon.icns if iconutil is available
 if command -v iconutil >/dev/null 2>&1; then
     echo "==> Generating AppIcon.icns..."
@@ -134,3 +142,4 @@ codesign --force --deep --sign - --entitlements "$ROOT_DIR/Rekorder.entitlements
 
 echo "==> Done! App bundle created at:"
 echo "    $APP_BUNDLE"
+echo "    Command-line tool: $APP_BUNDLE/Contents/Helpers/rekorder"

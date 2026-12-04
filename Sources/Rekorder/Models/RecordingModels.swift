@@ -1,5 +1,6 @@
 import Foundation
 import CoreAudio
+import RekorderCore
 
 enum RecordingFormat: String, CaseIterable, Identifiable, Codable {
     case m4a = "m4a"
@@ -220,7 +221,7 @@ final class RecordingSettings: ObservableObject {
     }
 
     private enum Keys {
-        static let outputDirectory = "rekorder.outputDirectory"
+        static let outputDirectory = RekorderDefaults.outputDirectoryKey
         static let format = "rekorder.format"
         static let trackMode = "rekorder.trackMode"
         static let sampleRate = "rekorder.sampleRate"
@@ -236,9 +237,7 @@ final class RecordingSettings: ObservableObject {
     }
 
     static var defaultOutputDirectory: URL {
-        let musicDir = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Music")
-        return musicDir.appendingPathComponent("Rekorder", isDirectory: true)
+        RekorderDefaults.defaultOutputDirectory
     }
 
     init() {

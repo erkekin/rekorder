@@ -7,11 +7,23 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "Rekorder", targets: ["Rekorder"])
+        .executable(name: "Rekorder", targets: ["Rekorder"]),
+        .executable(name: "rekorder-cli", targets: ["RekorderCLI"])
     ],
     targets: [
+        .target(
+            name: "RekorderCore",
+            path: "Sources/RekorderCore",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ],
+            linkerSettings: [
+                .linkedFramework("AVFoundation")
+            ]
+        ),
         .executableTarget(
             name: "Rekorder",
+            dependencies: ["RekorderCore"],
             path: "Sources/Rekorder",
             swiftSettings: [
                 .swiftLanguageMode(.v5)
@@ -24,9 +36,17 @@ let package = Package(
                 .linkedFramework("AppKit")
             ]
         ),
+        .executableTarget(
+            name: "RekorderCLI",
+            dependencies: ["RekorderCore"],
+            path: "Sources/RekorderCLI",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        ),
         .testTarget(
             name: "RekorderTests",
-            dependencies: ["Rekorder"],
+            dependencies: ["Rekorder", "RekorderCore"],
             path: "Tests/RekorderTests",
             swiftSettings: [
                 .swiftLanguageMode(.v5)

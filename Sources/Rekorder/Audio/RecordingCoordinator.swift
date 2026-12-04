@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import AppKit
 import Combine
+import RekorderCore
 
 @MainActor
 final class RecordingCoordinator: ObservableObject {
@@ -341,50 +342,15 @@ final class RecordingCoordinator: ObservableObject {
     }
 
     private nonisolated static func scanRecordings(in directory: URL) -> [RecordingItem] {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: directory.path) else { return [] }
-
-        let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
-        guard let enumerator = fm.enumerator(
-            at: directory,
-            includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles]
-        ) else {
-            return []
+        RecordingLibrary.files(in: directory).map { file in
+            RecordingItem(
+                id: file.url,
+                url: file.url,
+                name: file.name,
+                createdAt: file.createdAt,
+                fileSize: file.fileSize,
+                duration: file.duration
+            )
         }
-
-        let allowedExtensions: Set<String> = ["m4a", "wav", "aac", "mp3", "caf", "aiff"]
-        var results: [RecordingItem] = []
-
-        for case let fileURL as URL in enumerator {
-            guard allowedExtensions.contains(fileURL.pathExtension.lowercased()) else { continue }
-            guard let values = try? fileURL.resourceValues(forKeys: Set(keys)),
-                  values.isRegularFile == true else { continue }
-
-            let createdAt = values.creationDate ?? values.contentModificationDate ?? Date()
-            let fileSize = Int64(values.fileSize ?? 0)
-            let duration = readAudioDuration(at: fileURL)
-
-            results.append(RecordingItem(
-                id: fileURL,
-                url: fileURL,
-                name: fileURL.deletingPathExtension().lastPathComponent,
-                createdAt: createdAt,
-                fileSize: fileSize,
-                duration: duration
-            ))
-        }
-
-        return results.sorted { $0.createdAt > $1.createdAt }
-    }
-
-    private nonisolated static func readAudioDuration(at url: URL) -> TimeInterval {
-        if let audioFile = try? AVAudioFile(forReading: url) {
-            let sampleRate = audioFile.fileFormat.sampleRate
-            if sampleRate > 0 {
-                return Double(audioFile.length) / sampleRate
-            }
-        }
-        return 0
     }
 }
