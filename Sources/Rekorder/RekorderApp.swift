@@ -6,16 +6,24 @@ struct RekorderApp: App {
     @StateObject private var settings: RecordingSettings
     @StateObject private var deviceMonitor: AudioDeviceMonitor
     @StateObject private var coordinator: RecordingCoordinator
-    @StateObject private var meetingDetector = MeetingDetector()
+    @StateObject private var meetingDetector: MeetingDetector
+    @StateObject private var autoRecord: AutoRecordController
 
     init() {
         let settings = RecordingSettings()
         let monitor = AudioDeviceMonitor()
         let coordinator = RecordingCoordinator(settings: settings, deviceMonitor: monitor)
+        let detector = MeetingDetector()
 
         _settings = StateObject(wrappedValue: settings)
         _deviceMonitor = StateObject(wrappedValue: monitor)
         _coordinator = StateObject(wrappedValue: coordinator)
+        _meetingDetector = StateObject(wrappedValue: detector)
+        _autoRecord = StateObject(wrappedValue: AutoRecordController(
+            detector: detector,
+            coordinator: coordinator,
+            settings: settings
+        ))
 
         // Ensure app runs as a standard macOS foreground app with Dock icon & menu bar
         NSApplication.shared.setActivationPolicy(.regular)

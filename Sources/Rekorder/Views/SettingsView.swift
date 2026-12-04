@@ -56,9 +56,16 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section("Meetings") {
+                Toggle("Offer to record when a meeting app starts using the microphone", isOn: $settings.autoDetectMeetings)
+                Text("Shows a prompt when Zoom, Teams, Slack, Webex, FaceTime or a browser opens the microphone.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 470)
+        .frame(width: 460, height: 580)
     }
 
     private func displayPath(_ url: URL) -> String {

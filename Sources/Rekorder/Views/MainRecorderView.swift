@@ -131,13 +131,19 @@ struct MainRecorderView: View {
                 .font(.caption)
                 .foregroundStyle(clients.isEmpty ? Color.secondary : Color.orange)
                 .frame(width: 24)
-            Text(clients.isEmpty
-                 ? "No other app is using the microphone"
-                 : "Mic in use by: " + clients.map(\.label).joined(separator: ", "))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 2) {
+                if let meeting = meetingDetector.activeMeeting {
+                    Text("Meeting detected: \(meeting.appName)")
+                        .font(.caption2.weight(.semibold))
+                }
+                Text(clients.isEmpty
+                     ? "No other app is using the microphone"
+                     : "Mic in use by: " + clients.map(\.label).joined(separator: ", "))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
             Spacer()
         }
         .padding(.horizontal, 12)

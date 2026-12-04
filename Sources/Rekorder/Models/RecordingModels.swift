@@ -166,6 +166,12 @@ final class RecordingSettings: ObservableObject {
         }
     }
 
+    @Published var autoDetectMeetings: Bool {
+        didSet {
+            UserDefaults.standard.set(autoDetectMeetings, forKey: Keys.autoDetectMeetings)
+        }
+    }
+
     private enum Keys {
         static let outputDirectory = "rekorder.outputDirectory"
         static let format = "rekorder.format"
@@ -176,6 +182,7 @@ final class RecordingSettings: ObservableObject {
         static let recordSystemAudio = "rekorder.recordSystemAudio"
         static let recordMicrophone = "rekorder.recordMicrophone"
         static let selectedMicUID = "rekorder.selectedMicUID"
+        static let autoDetectMeetings = "rekorder.autoDetectMeetings"
     }
 
     static var defaultOutputDirectory: URL {
@@ -235,6 +242,12 @@ final class RecordingSettings: ObservableObject {
         }
 
         self.selectedMicUID = defaults.string(forKey: Keys.selectedMicUID) ?? ""
+
+        if defaults.object(forKey: Keys.autoDetectMeetings) != nil {
+            self.autoDetectMeetings = defaults.bool(forKey: Keys.autoDetectMeetings)
+        } else {
+            self.autoDetectMeetings = true
+        }
     }
 
     func ensureOutputDirectoryExists() throws {
