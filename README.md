@@ -33,6 +33,7 @@ Designed to work seamlessly while listening on **AirPods** or any Bluetooth head
 - **Merged or Separate Tracks**: Record System Audio and Microphone into a **Merged** stereo file, **Separate** `(System)` / `(Mic)` files, or **Both**.
 - **Flexible Formats**: Export **M4A (AAC 192 kbps)** or **WAV (24-bit Lossless PCM)** at **44.1 kHz** or **48 kHz**.
 - **Built-in Recordings Manager**: Browse past recordings organized by date (`~/Music/Rekorder/YYYY-MM-DD/`), play back with scrubber, rename, reveal in Finder, or move to Trash.
+- **Command-Line Tool (`rekorder`)**: Query recordings (`last`, `list`) and control the running app (`status`, `start`, `stop`, `pause`, `resume`) from your terminal, scripts, or AI agents with `--json` output and structured exit codes.
 - **Menu Bar Controls**: Start, pause, resume, or stop recordings, toggle sources, and see or toggle meeting detection directly from the menu bar (`⌘R` shortcut in main window).
 - **100% Local & Private**: Zero external dependencies, zero telemetry, unlimited recording duration.
 
@@ -58,6 +59,42 @@ cp -R build/Rekorder.app /Applications/
 
 > **Note:** Run `build/Rekorder.app` rather than `swift run`. macOS permission prompts rely on the app bundle's `Info.plist`; running the bare binary skips the prompts and delivers silence instead of audio. Because the bundle is ad-hoc signed, macOS may ask for audio permissions again after a rebuild.
 
+## Command-Line Tool (`rekorder`)
+
+`./scripts/build-app.sh` bundles a CLI binary inside the app at `Rekorder.app/Contents/Helpers/rekorder` (also built as `.build/debug/rekorder-cli` during development). Symlink it onto your `PATH` to use it anywhere:
+
+```bash
+ln -sf /Applications/Rekorder.app/Contents/Helpers/rekorder /usr/local/bin/rekorder
+```
+
+### Query Recordings (no running app required)
+
+Reads your configured recordings folder directly:
+
+```bash
+rekorder last                      # Most recent recording and its track file paths
+rekorder list --limit 10           # Newest 10 recordings
+rekorder last --json               # Machine-readable JSON output
+rekorder list --dir ~/Recordings   # Override recordings directory
+```
+
+Recordings made with separate tracks list each file by role: `main`, `system`, and `microphone`.
+
+### Control the Running App
+
+Talks to Rekorder over a local Unix domain socket (`~/Library/Application Support/Rekorder/control.sock`, one JSON line per request/reply):
+
+```bash
+rekorder status          # Running state, elapsed time, active meeting, last recording
+rekorder start           # Start recording (launches Rekorder automatically if needed)
+rekorder pause           # Pause the current recording
+rekorder resume          # Resume a paused recording
+rekorder stop            # Stop recording and print the saved file path
+rekorder status --json   # JSON output for scripts and agents
+```
+
+**Exit codes:** `0` success, `1` command refused or failed, `2` usage error, `3` Rekorder is not running.
+
 ## Testing
 
 Meeting detection debouncing, bundle ID matching, and auto-stop rules live in pure value types (`MeetingTracker.swift`) so they can be unit tested without audio hardware:
@@ -77,34 +114,46 @@ Meeting detection needs no extra permission: it only polls Core Audio's `kAudioP
 ## Architecture
 
 ```
-Sources/Rekorder/
-├── Audio/
-│   ├── CoreAudioHelpers.swift      # Safe Core Audio property & process object helpers
-│   ├── SystemAudioTap.swift        # CATapDescription + private tap-only aggregate device
-│   ├── MicrophoneCapture.swift     # Direct Core Audio IOProc input capture with device selection
-│   ├── AudioMixerWriter.swift      # Real-time AVAudioConverter resampler, mixer & M4A/WAV writer
-│   ├── RecordingCoordinator.swift  # Recording lifecycle, timer, permissions & library scanner
-│   ├── MeetingDetector.swift       # Polls Core Audio for apps currently using the microphone
-│   ├── MeetingTracker.swift        # Meeting start/end debounce & auto-stop policy (unit tested)
-│   └── AutoRecordController.swift  # Floating prompts, auto-start & auto-stop orchestration
-├── Models/
-│   ├── RecordingModels.swift       # Settings, formats, track modes, meeting apps & recording metadata
-│   └── AudioDevices.swift          # Live Core Audio device monitor + AirPods detection
-├── Playback/
-│   └── AudioPlayerManager.swift    # AVAudioPlayer playback for Recordings Manager
-└── Views/
-    ├── MainRecorderView.swift      # Main window with live dB meters, mic activity & source toggles
-    ├── LevelMeterView.swift        # Segmented stereo level meter
-    ├── RecordingsLibraryView.swift # Date-grouped recordings manager with inline player
-    ├── SettingsView.swift          # Tabbed settings (Recording & Meetings)
-    ├── MeetingSettingsView.swift   # Detection options, silence timeout & editable meeting app list
-    ├── MeetingPromptPanel.swift    # Non-activating floating prompt & auto-stop/failure notices
-    └── MenuBarView.swift           # Menu bar popover with recording & meeting detection controls
+Sources/
+├── Rekorder/                       # macOS SwiftUI app
+│   ├── Audio/
+│   │   ├── CoreAudioHelpers.swift      # Safe Core Audio property & process object helpers
+│   │   ├── SystemAudioTap.swift        # CATapDescription + private tap-only aggregate device
+│   │   ├── MicrophoneCapture.swift     # Direct Core Audio IOProc input capture with device selection
+│   │   ├── AudioMixerWriter.swift      # Real-time AVAudioConverter resampler, mixer & M4A/WAV writer
+│   │   ├── RecordingCoordinator.swift  # Recording lifecycle, timer, permissions & library scanner
+│   │   ├── MeetingDetector.swift       # Polls Core Audio for apps currently using the microphone
+│   │   ├── MeetingTracker.swift        # Meeting start/end debounce & auto-stop policy (unit tested)
+│   │   ├── AutoRecordController.swift  # Floating prompts, auto-start & auto-stop orchestration
+│   │   └── RemoteControl.swift         # Answers CLI commands over the local control socket
+│   ├── Models/
+│   │   ├── RecordingModels.swift       # Settings, formats, track modes, meeting apps & recording metadata
+│   │   └── AudioDevices.swift          # Live Core Audio device monitor + AirPods detection
+│   ├── Playback/
+│   │   └── AudioPlayerManager.swift    # AVAudioPlayer playback for Recordings Manager
+│   └── Views/
+│       ├── MainRecorderView.swift      # Main window with live dB meters, mic activity & source toggles
+│       ├── LevelMeterView.swift        # Segmented stereo level meter
+│       ├── RecordingsLibraryView.swift # Date-grouped recordings manager with inline player
+│       ├── SettingsView.swift          # Tabbed settings (Recording & Meetings)
+│       ├── MeetingSettingsView.swift   # Detection options, silence timeout & editable meeting app list
+│       ├── MeetingPromptPanel.swift    # Non-activating floating prompt & auto-stop/failure notices
+│       └── MenuBarView.swift           # Menu bar popover with recording & meeting detection controls
+├── RekorderCore/                   # Shared library used by both the app and the CLI
+│   ├── RecordingLibrary.swift          # Scans recordings folder and groups multi-track files
+│   ├── RekorderDefaults.swift          # Shared app defaults & output directory lookup
+│   ├── ControlProtocol.swift           # JSON request/response types & socket path
+│   ├── ControlSocket.swift             # Unix domain socket server & client
+│   └── RekorderCommand.swift           # CLI argument parsing, formatting & command dispatch
+└── RekorderCLI/
+    └── main.swift                      # Thin executable entry point for rekorder-cli
 
 Tests/RekorderTests/
 ├── MeetingTrackerTests.swift       # Start/end debounce & meeting lifecycle tests
 ├── AutoStopPolicyTests.swift       # Silence & post-meeting auto-stop policy tests
-└── MeetingAppTests.swift           # Bundle ID prefix matching tests
+├── MeetingAppTests.swift           # Bundle ID prefix matching tests
+├── RekorderCommandTests.swift      # CLI recording listing, JSON output & exit code tests
+└── ControlSocketTests.swift        # Unix socket protocol & remote control tests
 ```
 
 ## License
