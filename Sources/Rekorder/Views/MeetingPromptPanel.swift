@@ -1,35 +1,45 @@
 import SwiftUI
 import AppKit
 
+struct MeetingPromptContent {
+    var systemImage: String
+    var title: String
+    var subtitle: String
+    var secondaryTitle: String
+    var primaryTitle: String
+    var autoCloseAfter: TimeInterval?
+}
+
 struct MeetingPromptView: View {
-    let appName: String
-    let onRecord: () -> Void
-    let onIgnore: () -> Void
+    let content: MeetingPromptContent
+    let onPrimary: () -> Void
+    let onSecondary: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "record.circle.fill")
+            Image(systemName: content.systemImage)
                 .font(.system(size: 26))
                 .foregroundStyle(.red)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(appName) is using the microphone")
+                Text(content.title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Text("Record this meeting?")
+                Text(content.subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
 
             Spacer(minLength: 8)
 
-            Button("Ignore", action: onIgnore)
-            Button("Record", action: onRecord)
+            Button(content.secondaryTitle, action: onSecondary)
+            Button(content.primaryTitle, action: onPrimary)
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
         }
         .padding(14)
-        .frame(width: 420)
+        .frame(width: 440)
     }
 }
 
@@ -38,17 +48,17 @@ final class MeetingPromptPanel {
     private var panel: NSPanel?
 
     func show(
-        appName: String,
-        onRecord: @escaping @MainActor () -> Void,
-        onIgnore: @escaping @MainActor () -> Void
+        _ content: MeetingPromptContent,
+        onPrimary: @escaping @MainActor () -> Void,
+        onSecondary: @escaping @MainActor () -> Void
     ) {
         close()
 
         let hostingView = NSHostingView(
             rootView: MeetingPromptView(
-                appName: appName,
-                onRecord: { Task { @MainActor in onRecord() } },
-                onIgnore: { Task { @MainActor in onIgnore() } }
+                content: content,
+                onPrimary: { Task { @MainActor in onPrimary() } },
+                onSecondary: { Task { @MainActor in onSecondary() } }
             )
         )
         hostingView.safeAreaRegions = []
@@ -83,6 +93,15 @@ final class MeetingPromptPanel {
 
         panel.orderFrontRegardless()
         self.panel = panel
+
+        if let autoCloseAfter = content.autoCloseAfter {
+            Task { @MainActor [weak self, weak panel] in
+                try? await Task.sleep(for: .seconds(autoCloseAfter))
+                if let panel, self?.panel === panel {
+                    self?.close()
+                }
+            }
+        }
     }
 
     func close() {

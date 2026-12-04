@@ -50,6 +50,8 @@ final class AudioMixerWriter {
     private let onLevels: (AudioLevels) -> Void
     private var latestLevels = AudioLevels()
     private var lastLevelReportTime: CFAbsoluteTime = 0
+    private var lastSystemBufferTime: CFAbsoluteTime = 0
+    private var lastMicBufferTime: CFAbsoluteTime = 0
 
     init(
         baseDirectory: URL,
@@ -139,6 +141,7 @@ final class AudioMixerWriter {
 
             let level = Self.computeNormalizedLevel(converted)
             self.latestLevels.systemLevel = self.isPausedFlag ? 0 : level
+            self.lastSystemBufferTime = CFAbsoluteTimeGetCurrent()
             self.reportLevelsIfNeeded()
 
             guard !self.isPausedFlag else { return }
@@ -163,6 +166,7 @@ final class AudioMixerWriter {
 
             let level = Self.computeNormalizedLevel(converted)
             self.latestLevels.micLevel = self.isPausedFlag ? 0 : level
+            self.lastMicBufferTime = CFAbsoluteTimeGetCurrent()
             self.reportLevelsIfNeeded()
 
             guard !self.isPausedFlag else { return }
@@ -394,6 +398,12 @@ final class AudioMixerWriter {
         let now = CFAbsoluteTimeGetCurrent()
         if now - lastLevelReportTime >= 0.04 { // ~25 fps smooth meter updates
             lastLevelReportTime = now
+            if now - lastSystemBufferTime > 0.5 {
+                latestLevels.systemLevel = 0
+            }
+            if now - lastMicBufferTime > 0.5 {
+                latestLevels.micLevel = 0
+            }
             onLevels(latestLevels)
         }
     }

@@ -5,6 +5,7 @@ struct SettingsView: View {
     @ObservedObject var settings: RecordingSettings
 
     private let sampleRates: [Double] = [44_100, 48_000]
+    private let silenceLimits: [Double] = [30, 60, 120, 300, 600, 0]
 
     var body: some View {
         Form {
@@ -62,10 +63,19 @@ struct SettingsView: View {
                 Text("Shows a prompt when Zoom, Teams, Slack, Webex, FaceTime or a browser opens the microphone.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                Picker("Stop after silence of", selection: $settings.autoStopSilenceSeconds) {
+                    ForEach(silenceLimits, id: \.self) { seconds in
+                        Text(seconds == 0 ? "Never" : AutoRecordController.describe(seconds: seconds)).tag(seconds)
+                    }
+                }
+                Text("Applies to recordings started from the prompt. They also stop once the meeting app has released the microphone and system audio has been quiet for 20 seconds.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 580)
+        .frame(width: 460, height: 680)
     }
 
     private func displayPath(_ url: URL) -> String {

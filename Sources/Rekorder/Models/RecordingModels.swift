@@ -172,6 +172,12 @@ final class RecordingSettings: ObservableObject {
         }
     }
 
+    @Published var autoStopSilenceSeconds: Double {
+        didSet {
+            UserDefaults.standard.set(autoStopSilenceSeconds, forKey: Keys.autoStopSilenceSeconds)
+        }
+    }
+
     private enum Keys {
         static let outputDirectory = "rekorder.outputDirectory"
         static let format = "rekorder.format"
@@ -183,6 +189,7 @@ final class RecordingSettings: ObservableObject {
         static let recordMicrophone = "rekorder.recordMicrophone"
         static let selectedMicUID = "rekorder.selectedMicUID"
         static let autoDetectMeetings = "rekorder.autoDetectMeetings"
+        static let autoStopSilenceSeconds = "rekorder.autoStopSilenceSeconds"
     }
 
     static var defaultOutputDirectory: URL {
@@ -247,6 +254,12 @@ final class RecordingSettings: ObservableObject {
             self.autoDetectMeetings = defaults.bool(forKey: Keys.autoDetectMeetings)
         } else {
             self.autoDetectMeetings = true
+        }
+
+        if defaults.object(forKey: Keys.autoStopSilenceSeconds) != nil {
+            self.autoStopSilenceSeconds = defaults.double(forKey: Keys.autoStopSilenceSeconds)
+        } else {
+            self.autoStopSilenceSeconds = 120
         }
     }
 

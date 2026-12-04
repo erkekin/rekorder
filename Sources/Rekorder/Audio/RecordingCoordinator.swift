@@ -13,6 +13,10 @@ final class RecordingCoordinator: ObservableObject {
     @Published var errorMessage: String?
     @Published private(set) var lastSavedURL: URL?
 
+    private(set) var lastSoundDate = Date()
+    private(set) var lastSystemSoundDate = Date()
+    private static let audibleLevel: Float = 0.25
+
     let settings: RecordingSettings
     let deviceMonitor: AudioDeviceMonitor
 
@@ -131,6 +135,15 @@ final class RecordingCoordinator: ObservableObject {
                     guard let self else { return }
                     self.systemLevel = levels.systemLevel
                     self.micLevel = levels.micLevel
+
+                    let now = Date()
+                    if levels.systemLevel >= Self.audibleLevel {
+                        self.lastSystemSoundDate = now
+                        self.lastSoundDate = now
+                    }
+                    if levels.micLevel >= Self.audibleLevel {
+                        self.lastSoundDate = now
+                    }
                 }
             }
             self.mixerWriter = writer
@@ -155,6 +168,8 @@ final class RecordingCoordinator: ObservableObject {
             accumulatedTime = 0
             elapsedTime = 0
             segmentStartDate = Date()
+            lastSoundDate = Date()
+            lastSystemSoundDate = Date()
             state = .recording
             startTimer()
         } catch {
@@ -180,6 +195,8 @@ final class RecordingCoordinator: ObservableObject {
     func resumeRecording() {
         guard state == .paused else { return }
         segmentStartDate = Date()
+        lastSoundDate = Date()
+        lastSystemSoundDate = Date()
         mixerWriter?.setPaused(false)
         state = .recording
         startTimer()
