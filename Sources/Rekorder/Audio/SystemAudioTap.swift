@@ -120,7 +120,7 @@ final class SystemAudioTap {
         tapFormat = nil
     }
 
-    private static func makePCMBuffer(
+    static func makePCMBuffer(
         from audioBufferListPtr: UnsafePointer<AudioBufferList>,
         format: AVAudioFormat
     ) -> AVAudioPCMBuffer? {

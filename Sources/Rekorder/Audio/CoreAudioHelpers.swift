@@ -131,11 +131,26 @@ enum CoreAudioHelpers {
     }
 
     static func getAllDeviceIDs() -> [AudioObjectID] {
-        getSystemObjectIDs(selector: kAudioHardwarePropertyDevices)
+        getObjectIDs(objectID: systemObjectID, selector: kAudioHardwarePropertyDevices)
     }
 
     static func getProcessObjectIDs() -> [AudioObjectID] {
-        getSystemObjectIDs(selector: kAudioHardwarePropertyProcessObjectList)
+        getObjectIDs(objectID: systemObjectID, selector: kAudioHardwarePropertyProcessObjectList)
+    }
+
+    static func getInputStreamDescription(deviceID: AudioObjectID) throws -> AudioStreamBasicDescription {
+        guard let streamID = getObjectIDs(
+            objectID: deviceID,
+            selector: kAudioDevicePropertyStreams,
+            scope: kAudioDevicePropertyScopeInput
+        ).first else {
+            throw CoreAudioError.missingProperty("The selected microphone has no input stream.")
+        }
+        return try getProperty(
+            objectID: streamID,
+            selector: kAudioStreamPropertyVirtualFormat,
+            defaultValue: AudioStreamBasicDescription()
+        )
     }
 
     static func processPID(for processObjectID: AudioObjectID) -> pid_t? {
@@ -155,8 +170,12 @@ enum CoreAudioHelpers {
         return (running ?? 0) != 0
     }
 
-    private static func getSystemObjectIDs(selector: AudioObjectPropertySelector) -> [AudioObjectID] {
-        guard let size = try? getPropertyDataSize(objectID: systemObjectID, selector: selector), size > 0 else {
+    private static func getObjectIDs(
+        objectID: AudioObjectID,
+        selector: AudioObjectPropertySelector,
+        scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+    ) -> [AudioObjectID] {
+        guard let size = try? getPropertyDataSize(objectID: objectID, selector: selector, scope: scope), size > 0 else {
             return []
         }
 
@@ -164,11 +183,11 @@ enum CoreAudioHelpers {
         var objectIDs = Array(repeating: AudioObjectID(kAudioObjectUnknown), count: count)
         var address = AudioObjectPropertyAddress(
             mSelector: selector,
-            mScope: kAudioObjectPropertyScopeGlobal,
+            mScope: scope,
             mElement: kAudioObjectPropertyElementMain
         )
         var mutableSize = size
-        let status = AudioObjectGetPropertyData(systemObjectID, &address, 0, nil, &mutableSize, &objectIDs)
+        let status = AudioObjectGetPropertyData(objectID, &address, 0, nil, &mutableSize, &objectIDs)
         guard status == noErr else { return [] }
         return Array(objectIDs.prefix(Int(mutableSize) / MemoryLayout<AudioObjectID>.size))
     }
