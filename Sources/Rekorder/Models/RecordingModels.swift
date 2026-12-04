@@ -70,6 +70,31 @@ struct AudioDeviceInfo: Identifiable, Hashable {
     }
 }
 
+struct MeetingApp: Identifiable, Hashable, Codable {
+    var bundleIDPrefix: String
+    var name: String
+
+    var id: String { bundleIDPrefix }
+
+    static let defaults: [MeetingApp] = [
+        MeetingApp(bundleIDPrefix: "us.zoom.xos", name: "Zoom"),
+        MeetingApp(bundleIDPrefix: "com.microsoft.teams", name: "Microsoft Teams"),
+        MeetingApp(bundleIDPrefix: "com.tinyspeck.slackmacgap", name: "Slack"),
+        MeetingApp(bundleIDPrefix: "Cisco-Systems.Spark", name: "Webex"),
+        MeetingApp(bundleIDPrefix: "com.webex.meetingmanager", name: "Webex"),
+        MeetingApp(bundleIDPrefix: "com.apple.FaceTime", name: "FaceTime"),
+        MeetingApp(bundleIDPrefix: "com.apple.avconferenced", name: "FaceTime"),
+        MeetingApp(bundleIDPrefix: "com.hnc.Discord", name: "Discord"),
+        MeetingApp(bundleIDPrefix: "net.whatsapp.WhatsApp", name: "WhatsApp"),
+        MeetingApp(bundleIDPrefix: "com.google.Chrome", name: "Google Chrome"),
+        MeetingApp(bundleIDPrefix: "com.apple.WebKit.GPU", name: "Safari"),
+        MeetingApp(bundleIDPrefix: "com.microsoft.edgemac", name: "Microsoft Edge"),
+        MeetingApp(bundleIDPrefix: "org.mozilla.firefox", name: "Firefox"),
+        MeetingApp(bundleIDPrefix: "company.thebrowser.Browser", name: "Arc"),
+        MeetingApp(bundleIDPrefix: "com.brave.Browser", name: "Brave")
+    ]
+}
+
 struct RecordingItem: Identifiable, Hashable {
     let id: URL
     let url: URL
@@ -184,6 +209,16 @@ final class RecordingSettings: ObservableObject {
         }
     }
 
+    @Published var meetingApps: [MeetingApp] {
+        didSet {
+            if meetingApps == MeetingApp.defaults {
+                UserDefaults.standard.removeObject(forKey: Keys.meetingApps)
+            } else if let data = try? JSONEncoder().encode(meetingApps) {
+                UserDefaults.standard.set(data, forKey: Keys.meetingApps)
+            }
+        }
+    }
+
     private enum Keys {
         static let outputDirectory = "rekorder.outputDirectory"
         static let format = "rekorder.format"
@@ -197,6 +232,7 @@ final class RecordingSettings: ObservableObject {
         static let autoDetectMeetings = "rekorder.autoDetectMeetings"
         static let autoStartMeetingRecording = "rekorder.autoStartMeetingRecording"
         static let autoStopSilenceSeconds = "rekorder.autoStopSilenceSeconds"
+        static let meetingApps = "rekorder.meetingApps"
     }
 
     static var defaultOutputDirectory: URL {
@@ -270,6 +306,17 @@ final class RecordingSettings: ObservableObject {
         } else {
             self.autoStopSilenceSeconds = 120
         }
+
+        if let data = defaults.data(forKey: Keys.meetingApps),
+           let saved = try? JSONDecoder().decode([MeetingApp].self, from: data) {
+            self.meetingApps = saved
+        } else {
+            self.meetingApps = MeetingApp.defaults
+        }
+    }
+
+    func meetingAppName(forBundleID bundleID: String) -> String? {
+        meetingApps.first { !$0.bundleIDPrefix.isEmpty && bundleID.hasPrefix($0.bundleIDPrefix) }?.name
     }
 
     func ensureOutputDirectoryExists() throws {

@@ -13,7 +13,7 @@ struct RekorderApp: App {
         let settings = RecordingSettings()
         let monitor = AudioDeviceMonitor()
         let coordinator = RecordingCoordinator(settings: settings, deviceMonitor: monitor)
-        let detector = MeetingDetector()
+        let detector = MeetingDetector(settings: settings)
 
         _settings = StateObject(wrappedValue: settings)
         _deviceMonitor = StateObject(wrappedValue: monitor)
@@ -47,7 +47,7 @@ struct RekorderApp: App {
         .defaultSize(width: 560, height: 440)
 
         Settings {
-            SettingsView(settings: settings)
+            SettingsView(settings: settings, meetingDetector: meetingDetector)
         }
 
         MenuBarExtra {

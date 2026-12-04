@@ -3,11 +3,21 @@ import AppKit
 
 struct SettingsView: View {
     @ObservedObject var settings: RecordingSettings
+    @ObservedObject var meetingDetector: MeetingDetector
 
     private let sampleRates: [Double] = [44_100, 48_000]
-    private let silenceLimits: [Double] = [30, 60, 120, 300, 600, 0]
 
     var body: some View {
+        TabView {
+            recordingTab
+                .tabItem { Label("Recording", systemImage: "waveform") }
+            MeetingSettingsView(settings: settings, meetingDetector: meetingDetector)
+                .tabItem { Label("Meetings", systemImage: "person.2.wave.2") }
+        }
+        .frame(width: 480, height: 560)
+    }
+
+    private var recordingTab: some View {
         Form {
             Section("Storage") {
                 HStack {
@@ -57,28 +67,8 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-
-            Section("Meetings") {
-                Toggle("Offer to record when a meeting app starts using the microphone", isOn: $settings.autoDetectMeetings)
-                Text("Shows a prompt when Zoom, Teams, Slack, Webex, FaceTime or a browser opens the microphone.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Toggle("Start recording immediately, without asking", isOn: $settings.autoStartMeetingRecording)
-                    .disabled(!settings.autoDetectMeetings)
-
-                Picker("Stop after silence of", selection: $settings.autoStopSilenceSeconds) {
-                    ForEach(silenceLimits, id: \.self) { seconds in
-                        Text(seconds == 0 ? "Never" : AutoRecordController.describe(seconds: seconds)).tag(seconds)
-                    }
-                }
-                Text("Applies to recordings started from the prompt. They also stop once the meeting app has released the microphone and system audio has been quiet for 20 seconds.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 720)
     }
 
     private func displayPath(_ url: URL) -> String {

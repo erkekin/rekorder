@@ -17,35 +17,12 @@ struct DetectedMeeting: Equatable {
     let appName: String
 }
 
-enum MeetingApps {
-    static let known: [(bundleIDPrefix: String, name: String)] = [
-        ("us.zoom.xos", "Zoom"),
-        ("com.microsoft.teams", "Microsoft Teams"),
-        ("com.tinyspeck.slackmacgap", "Slack"),
-        ("Cisco-Systems.Spark", "Webex"),
-        ("com.webex.meetingmanager", "Webex"),
-        ("com.apple.FaceTime", "FaceTime"),
-        ("com.apple.avconferenced", "FaceTime"),
-        ("com.hnc.Discord", "Discord"),
-        ("net.whatsapp.WhatsApp", "WhatsApp"),
-        ("com.google.Chrome", "Google Chrome"),
-        ("com.apple.WebKit.GPU", "Safari"),
-        ("com.microsoft.edgemac", "Microsoft Edge"),
-        ("org.mozilla.firefox", "Firefox"),
-        ("company.thebrowser.Browser", "Arc"),
-        ("com.brave.Browser", "Brave")
-    ]
-
-    static func name(forBundleID bundleID: String) -> String? {
-        known.first { bundleID.hasPrefix($0.bundleIDPrefix) }?.name
-    }
-}
-
 @MainActor
 final class MeetingDetector: ObservableObject {
     @Published private(set) var micClients: [MicClient] = []
     @Published private(set) var activeMeeting: DetectedMeeting?
 
+    private let settings: RecordingSettings
     private let startDelay: TimeInterval = 3
     private let endGracePeriod: TimeInterval = 5
 
@@ -53,7 +30,8 @@ final class MeetingDetector: ObservableObject {
     private var candidateSince: [String: Date] = [:]
     private var activeMeetingLastSeen = Date.distantPast
 
-    init() {
+    init(settings: RecordingSettings) {
+        self.settings = settings
         refresh()
 
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -77,7 +55,7 @@ final class MeetingDetector: ObservableObject {
                   let pid = CoreAudioHelpers.processPID(for: processID),
                   pid != ownPID else { return nil }
             let bundleID = CoreAudioHelpers.processBundleID(for: processID) ?? ""
-            let name = MeetingApps.name(forBundleID: bundleID)
+            let name = settings.meetingAppName(forBundleID: bundleID)
                 ?? NSRunningApplication(processIdentifier: pid)?.localizedName
                 ?? (bundleID.isEmpty ? "PID \(pid)" : bundleID)
             return MicClient(id: processID, pid: pid, bundleID: bundleID, name: name)
@@ -85,7 +63,7 @@ final class MeetingDetector: ObservableObject {
         if clients != micClients {
             micClients = clients
         }
-        updateActiveMeeting(appsOnMic: Set(clients.compactMap { MeetingApps.name(forBundleID: $0.bundleID) }))
+        updateActiveMeeting(appsOnMic: Set(clients.compactMap { settings.meetingAppName(forBundleID: $0.bundleID) }))
     }
 
     private func updateActiveMeeting(appsOnMic: Set<String>, now: Date = Date()) {
