@@ -1,95 +1,110 @@
 import SwiftUI
+import AppKit
 
 struct MenuBarView: View {
     @ObservedObject var coordinator: RecordingCoordinator
     @ObservedObject var settings: RecordingSettings
+    @ObservedObject var deviceMonitor: AudioDeviceMonitor
     @ObservedObject var meetingDetector: MeetingDetector
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Circle()
-                    .fill(coordinator.state == .recording ? Color.red : (coordinator.state == .paused ? Color.orange : Color.secondary.opacity(0.4)))
-                    .frame(width: 8, height: 8)
-                Text(statusText)
-                    .font(.subheadline.weight(.medium))
-                Spacer()
-                if coordinator.state != .idle {
-                    Text(coordinator.formattedElapsedTime)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
+        VStack(spacing: 0) {
+            headerBar
 
             Divider()
 
-            HStack(spacing: 8) {
-                Button {
-                    coordinator.toggleRecording()
-                } label: {
-                    Label(
-                        coordinator.state == .idle ? "Start Recording" : "Stop Recording",
-                        systemImage: coordinator.state == .idle ? "record.circle" : "stop.circle.fill"
-                    )
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(coordinator.state == .idle ? .red : .primary)
-                .disabled(coordinator.state == .idle && !coordinator.canStartRecording)
-
-                if coordinator.state != .idle {
-                    Button {
-                        coordinator.togglePause()
-                    } label: {
-                        Image(systemName: coordinator.state == .paused ? "play.fill" : "pause.fill")
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
-
-            Toggle("System Audio", isOn: $settings.recordSystemAudio)
-                .disabled(coordinator.state != .idle)
-            Toggle("Microphone", isOn: $settings.recordMicrophone)
-                .disabled(coordinator.state != .idle)
+            MainRecorderView(
+                coordinator: coordinator,
+                settings: settings,
+                deviceMonitor: deviceMonitor,
+                meetingDetector: meetingDetector
+            )
 
             Divider()
 
-            Toggle("Detect Meetings", isOn: $settings.autoDetectMeetings)
-            if settings.autoDetectMeetings {
-                Text(meetingDetector.activeMeeting.map { "Meeting detected: \($0.appName)" } ?? "Watching for meetings")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            footerBar
+        }
+        .frame(width: 360)
+    }
 
-            Divider()
+    private var headerBar: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(statusColor)
+                .frame(width: 8, height: 8)
 
-            Button("Open Rekorder Window") {
-                NSApp.activate(ignoringOtherApps: true)
-                openWindow(id: "main")
-            }
+            Text("Rekorder")
+                .font(.headline)
 
-            Button("Open Recordings Manager") {
-                NSApp.activate(ignoringOtherApps: true)
+            Text(statusText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Button {
                 openWindow(id: "recordings")
+                activateApp()
+            } label: {
+                Image(systemName: "waveform.and.magnifyingglass")
             }
+            .buttonStyle(.borderless)
+            .help("Recordings Manager")
 
-            Button("Open Recordings Folder") {
+            Button {
+                openSettings()
+                activateApp()
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .buttonStyle(.borderless)
+            .help("Settings")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private var footerBar: some View {
+        HStack(spacing: 12) {
+            Toggle("Detect Meetings", isOn: $settings.autoDetectMeetings)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+
+            Spacer()
+
+            Button {
                 coordinator.openOutputFolder()
+            } label: {
+                Label("Folder", systemImage: "folder")
+                    .font(.caption)
             }
+            .buttonStyle(.borderless)
+            .help("Open Recordings Folder")
 
-            Divider()
-
-            Button("Quit Rekorder") {
+            Button {
                 if coordinator.state != .idle {
                     coordinator.stopRecording()
                 }
                 NSApp.terminate(nil)
+            } label: {
+                Text("Quit")
+                    .font(.caption)
             }
+            .buttonStyle(.borderless)
             .keyboardShortcut("q")
         }
-        .padding(12)
-        .frame(width: 240)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private var statusColor: Color {
+        switch coordinator.state {
+        case .idle: return .secondary.opacity(0.45)
+        case .recording: return .red
+        case .paused: return .orange
+        }
     }
 
     private var statusText: String {
@@ -97,6 +112,12 @@ struct MenuBarView: View {
         case .idle: return "Ready"
         case .recording: return "Recording"
         case .paused: return "Paused"
+        }
+    }
+
+    private func activateApp() {
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
         }
     }
 }

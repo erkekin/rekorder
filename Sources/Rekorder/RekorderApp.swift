@@ -27,22 +27,11 @@ struct RekorderApp: App {
         ))
         _remoteControl = StateObject(wrappedValue: RemoteControl(coordinator: coordinator, detector: detector))
 
-        // Ensure app runs as a standard macOS foreground app with Dock icon & menu bar
-        NSApplication.shared.setActivationPolicy(.regular)
+        // Run as a menu bar agent without a Dock icon
+        NSApplication.shared.setActivationPolicy(.accessory)
     }
 
     var body: some Scene {
-        WindowGroup("Rekorder", id: "main") {
-            MainRecorderView(
-                coordinator: coordinator,
-                settings: settings,
-                deviceMonitor: deviceMonitor,
-                meetingDetector: meetingDetector
-            )
-            .fixedSize()
-        }
-        .windowResizability(.contentSize)
-
         Window("Recordings", id: "recordings") {
             RecordingsLibraryView(coordinator: coordinator)
         }
@@ -53,7 +42,12 @@ struct RekorderApp: App {
         }
 
         MenuBarExtra {
-            MenuBarView(coordinator: coordinator, settings: settings, meetingDetector: meetingDetector)
+            MenuBarView(
+                coordinator: coordinator,
+                settings: settings,
+                deviceMonitor: deviceMonitor,
+                meetingDetector: meetingDetector
+            )
         } label: {
             if coordinator.state == .recording {
                 HStack(spacing: 4) {

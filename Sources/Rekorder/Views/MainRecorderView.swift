@@ -5,8 +5,6 @@ struct MainRecorderView: View {
     @ObservedObject var settings: RecordingSettings
     @ObservedObject var deviceMonitor: AudioDeviceMonitor
     @ObservedObject var meetingDetector: MeetingDetector
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 16) {
@@ -63,27 +61,9 @@ struct MainRecorderView: View {
 
             recorderControls
         }
-        .padding(18)
-        .frame(width: 390)
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Button {
-                    openWindow(id: "recordings")
-                } label: {
-                    Label("Recordings", systemImage: "waveform.and.magnifyingglass")
-                }
-                .help("Open Recordings Manager")
-            }
-
-            ToolbarItem(placement: .automatic) {
-                Button {
-                    openSettings()
-                } label: {
-                    Label("Settings", systemImage: "gearshape")
-                }
-                .help("Open Settings")
-            }
-        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(width: 360)
     }
 
     // MARK: - Subviews

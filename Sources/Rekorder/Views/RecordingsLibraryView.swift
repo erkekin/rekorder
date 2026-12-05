@@ -103,7 +103,7 @@ struct RecordingsLibraryView: View {
                 .font(.headline)
                 .foregroundStyle(.secondary)
             Text(searchText.isEmpty
-                 ? "Start a recording from the main window to see it here."
+                 ? "Start a recording from the menu bar to see it here."
                  : "Try a different search term.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
