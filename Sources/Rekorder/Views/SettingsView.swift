@@ -2,19 +2,41 @@ import SwiftUI
 import AppKit
 
 struct SettingsView: View {
+    private enum SettingsTab: String, CaseIterable, Identifiable {
+        case recording = "Recording"
+        case meetings = "Meetings"
+
+        var id: String { rawValue }
+    }
+
     @ObservedObject var settings: RecordingSettings
     @ObservedObject var meetingDetector: MeetingDetector
+    @State private var selectedTab: SettingsTab = .recording
 
     private let sampleRates: [Double] = [44_100, 48_000]
 
     var body: some View {
-        TabView {
-            recordingTab
-                .tabItem { Label("Recording", systemImage: "waveform") }
-            MeetingSettingsView(settings: settings, meetingDetector: meetingDetector)
-                .tabItem { Label("Meetings", systemImage: "person.2.wave.2") }
+        Group {
+            switch selectedTab {
+            case .recording:
+                recordingTab
+            case .meetings:
+                MeetingSettingsView(settings: settings, meetingDetector: meetingDetector)
+            }
         }
-        .frame(width: 480, height: 560)
+        .frame(width: 480, height: 540)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Settings Section", selection: $selectedTab) {
+                    ForEach(SettingsTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 200)
+            }
+        }
     }
 
     private var recordingTab: some View {
