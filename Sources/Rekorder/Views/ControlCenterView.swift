@@ -81,7 +81,7 @@ struct ControlCenterView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54)
+            .frame(minWidth: 0, idealWidth: 180, maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
         }
         .controlCenterGlassButton(shape: .capsule)
         .disabled(coordinator.state != .idle)
@@ -117,7 +117,7 @@ struct ControlCenterView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54)
+            .frame(minWidth: 0, idealWidth: 180, maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
         }
         .controlCenterGlassButton(shape: .capsule)
         .disabled(coordinator.state != .idle)
@@ -284,7 +284,7 @@ struct ControlCenterView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+            .frame(minWidth: 0, idealWidth: 190, maxWidth: .infinity, minHeight: 50, maxHeight: 50, alignment: .leading)
         }
         .controlCenterGlassButton(shape: .capsule)
         .help(meetingClientsTooltip)
