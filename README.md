@@ -72,10 +72,10 @@ cp -R build/Rekorder.app /Applications/
 
 ## Command-Line Tool (`rekorder`)
 
-`./scripts/build-app.sh` bundles a CLI binary inside the app at `Rekorder.app/Contents/Helpers/rekorder` (also built as `.build/debug/rekorder-cli` during development). Symlink it onto your `PATH` to use it anywhere:
+`Rekorder.app` bundles the CLI binary at `Rekorder.app/Contents/Helpers/rekorder`. You can install it onto your `PATH` in one click from **Settings → Recording → Command-Line Tool → Install…**, or manually symlink it:
 
 ```bash
-ln -sf /Applications/Rekorder.app/Contents/Helpers/rekorder /usr/local/bin/rekorder
+ln -sf /Applications/Rekorder.app/Contents/Helpers/rekorder /opt/homebrew/bin/rekorder
 ```
 
 ### Query Recordings (no running app required)
