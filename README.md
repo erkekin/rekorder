@@ -8,7 +8,7 @@ Lives cleanly in your menu bar (no Dock icon) with a floating **macOS Control Ce
 
 | Menu Bar Control Center | Recording Settings |
 | :---: | :---: |
-| ![Rekorder Menu Bar Control Center](docs/screenshots/main-window.png) | ![Rekorder Settings](docs/screenshots/settings.png) |
+| ![Rekorder Menu Bar Control Center](docs/screenshots/control-center.png) | ![Rekorder Settings](docs/screenshots/settings.png) |
 
 | Meeting Detection Settings | Recordings Manager |
 | :---: | :---: |
