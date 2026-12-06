@@ -87,38 +87,46 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
     private func bindStatusItemUpdates() {
         coordinator.$state
             .sink { [weak self] newState in
+                guard let self else { return }
                 if newState == .recording {
-                    self?.audioPlayer.stop()
+                    self.audioPlayer.stop()
                 }
-                self?.updateStatusItemButton()
+                self.updateStatusItemButton(state: newState, isPlaying: self.audioPlayer.isPlaying)
             }
             .store(in: &cancellables)
 
         audioPlayer.$isPlaying
-            .sink { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.updateStatusItemButton()
-                }
+            .sink { [weak self] isPlaying in
+                guard let self else { return }
+                self.updateStatusItemButton(state: self.coordinator.state, isPlaying: isPlaying)
             }
             .store(in: &cancellables)
 
         coordinator.$elapsedTime
             .sink { [weak self] _ in
-                guard let self, self.coordinator.state != .idle else { return }
-                self.updateStatusItemButton()
+                Task { @MainActor [weak self] in
+                    guard let self, self.coordinator.state != .idle else { return }
+                    self.updateStatusItemButton(state: self.coordinator.state, isPlaying: self.audioPlayer.isPlaying)
+                }
             }
             .store(in: &cancellables)
     }
 
-    private func updateStatusItemButton() {
+    private func updateStatusItemButton(
+        state: RecordingState? = nil,
+        isPlaying: Bool? = nil
+    ) {
         guard let button = statusItem.button else { return }
+
+        let resolvedState = state ?? coordinator.state
+        let resolvedPlaying = isPlaying ?? audioPlayer.isPlaying
 
         let symbolName: String
         let titleText: String
 
-        switch coordinator.state {
+        switch resolvedState {
         case .idle:
-            symbolName = audioPlayer.isPlaying ? "play.circle.fill" : "waveform.circle"
+            symbolName = resolvedPlaying ? "play.circle.fill" : "waveform.circle"
             titleText = ""
         case .recording:
             symbolName = "record.circle.fill"
@@ -131,9 +139,9 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
         let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
         let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Rekorder")?
             .withSymbolConfiguration(config)
-        image?.isTemplate = (coordinator.state != .recording)
+        image?.isTemplate = (resolvedState != .recording)
 
-        if coordinator.state == .recording {
+        if resolvedState == .recording {
             let tinted = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Recording")?
                 .withSymbolConfiguration(
                     NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
