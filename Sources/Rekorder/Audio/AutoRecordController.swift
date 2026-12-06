@@ -7,16 +7,22 @@ final class AutoRecordController: ObservableObject {
     private let detector: MeetingDetector
     private let coordinator: RecordingCoordinator
     private let settings: RecordingSettings
-    private let prompt = MeetingPromptPanel()
+    private let prompt: MeetingPromptPanel
     private var cancellables = Set<AnyCancellable>()
 
     private var isAutoStarted = false
     private var autoStopTimer: Timer?
 
-    init(detector: MeetingDetector, coordinator: RecordingCoordinator, settings: RecordingSettings) {
+    init(
+        detector: MeetingDetector,
+        coordinator: RecordingCoordinator,
+        settings: RecordingSettings,
+        anchorRectProvider: (() -> NSRect?)? = nil
+    ) {
         self.detector = detector
         self.coordinator = coordinator
         self.settings = settings
+        self.prompt = MeetingPromptPanel(anchorRectProvider: anchorRectProvider)
 
         detector.$activeMeeting
             .removeDuplicates()

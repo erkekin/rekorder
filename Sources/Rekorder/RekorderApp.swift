@@ -14,20 +14,25 @@ final class RekorderAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
-        autoRecord = AutoRecordController(
-            detector: meetingDetector,
-            coordinator: coordinator,
-            settings: settings
-        )
-        remoteControl = RemoteControl(
-            coordinator: coordinator,
-            detector: meetingDetector
-        )
-        panelController = ControlCenterPanelController(
+        let panelController = ControlCenterPanelController(
             coordinator: coordinator,
             settings: settings,
             deviceMonitor: deviceMonitor,
             meetingDetector: meetingDetector
+        )
+        self.panelController = panelController
+
+        autoRecord = AutoRecordController(
+            detector: meetingDetector,
+            coordinator: coordinator,
+            settings: settings,
+            anchorRectProvider: { [weak panelController] in
+                panelController?.statusItemScreenRect
+            }
+        )
+        remoteControl = RemoteControl(
+            coordinator: coordinator,
+            detector: meetingDetector
         )
     }
 }

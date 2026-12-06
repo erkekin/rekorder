@@ -310,11 +310,17 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
         }
     }
 
-    private func isMouseInsideStatusItemButton() -> Bool {
+    var statusItemScreenRect: NSRect? {
         guard let button = statusItem.button, let buttonWindow = button.window else {
+            return nil
+        }
+        return buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+
+    private func isMouseInsideStatusItemButton() -> Bool {
+        guard let rect = statusItemScreenRect else {
             return false
         }
-        let rect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         return rect.contains(NSEvent.mouseLocation)
     }
 
