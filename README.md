@@ -37,6 +37,8 @@ Lives cleanly in your menu bar (no Dock icon) with a floating **macOS Control Ce
 - **Merged or Separate Tracks**: Record System Audio and Microphone into a **Merged** stereo file, **Separate** `(System)` / `(Mic)` files, or **Both**.
 - **Flexible Formats**: Export **M4A (AAC 192 kbps)** or **WAV (24-bit Lossless PCM)** at **44.1 kHz** or **48 kHz**.
 - **Built-in Recordings Manager**: Open from the Control Center panel to browse past recordings organized by date (`~/Music/Rekorder/YYYY-MM-DD/`), play back with scrubber, rename, reveal in Finder, or move to Trash.
+- **macOS Desktop Widgets (`WidgetKit`)**: Small and Medium desktop widgets showing live recording status, ticking timer, active sources/meeting, recent recordings, and interactive **Record / Pause / Stop** buttons.
+- **Siri, Spotlight Actions & Shortcuts (`AppIntents` + `CoreSpotlight`)**: Start, stop, pause/resume, check status, configure sources/meeting detection, search & play back recordings, or chain your latest capture into workflows directly from **Siri**, **Spotlight (`⌘Space`)**, or the macOS **Shortcuts** app.
 - **Command-Line Tool (`rekorder`)**: Query recordings (`last`, `list`) and control the running app (`status`, `start`, `stop`, `pause`, `resume`) from your terminal, scripts, or AI agents with `--json` output and structured exit codes.
 - **100% Local & Private**: Zero external dependencies, zero telemetry, unlimited recording duration.
 
@@ -127,8 +129,11 @@ Sources/
 │   │   ├── RecordingCoordinator.swift  # Recording lifecycle, timer, permissions & library scanner
 │   │   ├── MeetingDetector.swift       # Polls Core Audio for apps currently using the microphone
 │   │   ├── MeetingTracker.swift        # Meeting start/end debounce & auto-stop policy (unit tested)
-│   │   ├── AutoRecordController.swift  # Floating prompts, auto-start & auto-stop orchestration
-│   │   └── RemoteControl.swift         # Answers CLI commands over the local control socket
+│   │   ├── AutoRecordController.swift  # Native macOS notifications, toolbar-anchored Liquid Glass fallback & auto-stop
+│   │   ├── RemoteControl.swift         # Answers CLI commands over the local control socket
+│   │   └── WidgetSyncController.swift  # Syncs live recorder state & recent captures to the desktop widget
+│   ├── Intents/
+│   │   └── RekorderIntents.swift       # AppIntents, RecordingAppEntity & AppShortcutsProvider (Spotlight + Shortcuts)
 │   ├── Models/
 │   │   ├── RecordingModels.swift       # Settings, formats, track modes, meeting apps & recording metadata
 │   │   └── AudioDevices.swift          # Live Core Audio device monitor + AirPods detection
@@ -147,9 +152,12 @@ Sources/
 │   ├── RekorderDefaults.swift          # Shared app defaults & output directory lookup
 │   ├── ControlProtocol.swift           # JSON request/response types & socket path
 │   ├── ControlSocket.swift             # Unix domain socket server & client
-│   └── RekorderCommand.swift           # CLI argument parsing, formatting & command dispatch
-└── RekorderCLI/
-    └── main.swift                      # Thin executable entry point for rekorder-cli
+│   ├── RekorderCommand.swift           # CLI argument parsing, formatting & command dispatch
+│   └── WidgetState.swift               # Shared snapshot model & container storage for the desktop widget
+├── RekorderCLI/
+│   └── main.swift                      # Thin executable entry point for rekorder-cli
+└── RekorderWidget/
+    └── RekorderWidget.swift            # Small & Medium WidgetKit desktop widgets with interactive AppIntents
 
 Tests/RekorderTests/
 ├── MeetingTrackerTests.swift       # Start/end debounce & meeting lifecycle tests

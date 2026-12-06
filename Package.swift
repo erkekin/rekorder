@@ -8,7 +8,8 @@ let package = Package(
     ],
     products: [
         .executable(name: "Rekorder", targets: ["Rekorder"]),
-        .executable(name: "rekorder-cli", targets: ["RekorderCLI"])
+        .executable(name: "rekorder-cli", targets: ["RekorderCLI"]),
+        .executable(name: "RekorderWidget", targets: ["RekorderWidget"])
     ],
     targets: [
         .target(
@@ -34,7 +35,10 @@ let package = Package(
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("Accelerate"),
                 .linkedFramework("AppKit"),
-                .linkedFramework("UserNotifications")
+                .linkedFramework("UserNotifications"),
+                .linkedFramework("WidgetKit"),
+                .linkedFramework("AppIntents"),
+                .linkedFramework("CoreSpotlight")
             ]
         ),
         .executableTarget(
@@ -43,6 +47,22 @@ let package = Package(
             path: "Sources/RekorderCLI",
             swiftSettings: [
                 .swiftLanguageMode(.v5)
+            ]
+        ),
+        .executableTarget(
+            name: "RekorderWidget",
+            dependencies: ["RekorderCore"],
+            path: "Sources/RekorderWidget",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ],
+            linkerSettings: [
+                .linkedFramework("WidgetKit"),
+                .linkedFramework("SwiftUI"),
+                .linkedFramework("AppIntents"),
+                .linkedFramework("AppKit"),
+                .linkedFramework("Foundation"),
+                .unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])
             ]
         ),
         .testTarget(

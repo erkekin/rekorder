@@ -33,6 +33,7 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
     private let settings: RecordingSettings
     private let deviceMonitor: AudioDeviceMonitor
     private let meetingDetector: MeetingDetector
+    private let audioPlayer: AudioPlayerManager
 
     private let statusItem: NSStatusItem
     private var panel: ControlCenterPanel?
@@ -49,12 +50,14 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
         coordinator: RecordingCoordinator,
         settings: RecordingSettings,
         deviceMonitor: AudioDeviceMonitor,
-        meetingDetector: MeetingDetector
+        meetingDetector: MeetingDetector,
+        audioPlayer: AudioPlayerManager
     ) {
         self.coordinator = coordinator
         self.settings = settings
         self.deviceMonitor = deviceMonitor
         self.meetingDetector = meetingDetector
+        self.audioPlayer = audioPlayer
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         super.init()
@@ -83,8 +86,19 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
 
     private func bindStatusItemUpdates() {
         coordinator.$state
-            .sink { [weak self] _ in
+            .sink { [weak self] newState in
+                if newState == .recording {
+                    self?.audioPlayer.stop()
+                }
                 self?.updateStatusItemButton()
+            }
+            .store(in: &cancellables)
+
+        audioPlayer.$isPlaying
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.updateStatusItemButton()
+                }
             }
             .store(in: &cancellables)
 
@@ -104,7 +118,7 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
 
         switch coordinator.state {
         case .idle:
-            symbolName = "waveform.circle"
+            symbolName = audioPlayer.isPlaying ? "play.circle.fill" : "waveform.circle"
             titleText = ""
         case .recording:
             symbolName = "record.circle.fill"
@@ -184,6 +198,7 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
             settings: settings,
             deviceMonitor: deviceMonitor,
             meetingDetector: meetingDetector,
+            audioPlayer: audioPlayer,
             onOpenRecordings: { [weak self] in
                 self?.openRecordingsWindow()
             },
@@ -345,7 +360,9 @@ final class ControlCenterPanelController: NSObject, ObservableObject {
         closePanel()
 
         if recordingsWindow == nil {
-            let controller = NSHostingController(rootView: RecordingsLibraryView(coordinator: coordinator))
+            let controller = NSHostingController(
+                rootView: RecordingsLibraryView(coordinator: coordinator, player: audioPlayer)
+            )
             let window = NSWindow(contentViewController: controller)
             window.title = "Recordings"
             window.setContentSize(NSSize(width: 560, height: 440))

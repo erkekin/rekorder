@@ -2,10 +2,15 @@ import SwiftUI
 
 struct RecordingsLibraryView: View {
     @ObservedObject var coordinator: RecordingCoordinator
-    @StateObject private var player = AudioPlayerManager()
+    @ObservedObject var player: AudioPlayerManager
     @State private var searchText = ""
     @State private var renamingItem: RecordingItem?
     @State private var renameText = ""
+
+    init(coordinator: RecordingCoordinator, player: AudioPlayerManager? = nil) {
+        self.coordinator = coordinator
+        self.player = player ?? AudioPlayerManager()
+    }
 
     private var filteredRecordings: [RecordingItem] {
         if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

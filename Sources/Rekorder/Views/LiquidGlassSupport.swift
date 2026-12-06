@@ -82,10 +82,12 @@ enum ControlCenterButtonShape {
 struct ControlCenterGlassButtonModifier: ViewModifier {
     let shape: ControlCenterButtonShape
     let tint: Color?
+    let interactive: Bool
 
     func body(content: Content) -> some View {
         if #available(macOS 26.1, *) {
-            let glass = Glass.clear.tint(tint ?? Color.black.opacity(0.14)).interactive()
+            let base = Glass.clear.tint(tint ?? Color.black.opacity(0.14))
+            let glass = interactive ? base.interactive() : base
             switch shape {
             case .capsule:
                 content
@@ -133,9 +135,10 @@ private struct FallbackGlassButtonStyle<S: InsettableShape>: ButtonStyle {
 extension View {
     func controlCenterGlassButton(
         shape: ControlCenterButtonShape = .capsule,
-        tint: Color? = nil
+        tint: Color? = nil,
+        interactive: Bool = true
     ) -> some View {
-        modifier(ControlCenterGlassButtonModifier(shape: shape, tint: tint))
+        modifier(ControlCenterGlassButtonModifier(shape: shape, tint: tint, interactive: interactive))
     }
 }
 

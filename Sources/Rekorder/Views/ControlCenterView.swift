@@ -6,6 +6,7 @@ struct ControlCenterView: View {
     @ObservedObject var settings: RecordingSettings
     @ObservedObject var deviceMonitor: AudioDeviceMonitor
     @ObservedObject var meetingDetector: MeetingDetector
+    @ObservedObject var audioPlayer: AudioPlayerManager
 
     let onOpenRecordings: () -> Void
     let onOpenSettings: () -> Void
@@ -20,6 +21,9 @@ struct ControlCenterView: View {
                 meetingsAndActionsRow
                 levelsCard
                 optionsCard
+                if audioPlayer.currentURL != nil {
+                    nowPlayingCard
+                }
                 if let error = coordinator.errorMessage {
                     errorCard(error)
                 }
@@ -83,10 +87,10 @@ struct ControlCenterView: View {
             .padding(.horizontal, 4)
             .frame(minWidth: 0, idealWidth: 180, maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
         }
-        .controlCenterGlassButton(shape: .capsule)
+        .controlCenterGlassButton(shape: .capsule, interactive: coordinator.state == .idle)
         .disabled(coordinator.state != .idle)
-        .opacity(coordinator.state != .idle && !isOn ? 0.55 : 1.0)
-        .help(isOn ? "Disable System Audio capture" : "Enable System Audio capture")
+        .opacity(coordinator.state != .idle ? 0.52 : 1.0)
+        .help(coordinator.state != .idle ? "Stop recording to change sources" : (isOn ? "Disable System Audio capture" : "Enable System Audio capture"))
     }
 
     private var microphonePill: some View {
@@ -119,26 +123,28 @@ struct ControlCenterView: View {
             .padding(.horizontal, 4)
             .frame(minWidth: 0, idealWidth: 180, maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
         }
-        .controlCenterGlassButton(shape: .capsule)
+        .controlCenterGlassButton(shape: .capsule, interactive: coordinator.state == .idle)
         .disabled(coordinator.state != .idle)
-        .opacity(coordinator.state != .idle && !isOn ? 0.55 : 1.0)
-        .help(isOn ? "Disable Microphone capture" : "Enable Microphone capture")
+        .opacity(coordinator.state != .idle ? 0.52 : 1.0)
+        .help(coordinator.state != .idle ? "Stop recording to change sources" : (isOn ? "Disable Microphone capture" : "Enable Microphone capture"))
     }
 
     private var transportCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Circle()
                     .fill(statusDotColor)
-                    .frame(width: 8, height: 8)
+                    .frame(width: 7, height: 7)
                 Text(statusLabel)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(coordinator.state == .recording ? .primary : .secondary)
-                Spacer(minLength: 0)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 2)
                 Text(settings.format.rawValue.uppercased())
                     .font(.system(size: 9, weight: .bold, design: .rounded))
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 5)
+                    .padding(.horizontal, 4)
                     .padding(.vertical, 2)
                     .background(Color.primary.opacity(0.1), in: Capsule())
             }
@@ -338,8 +344,9 @@ struct ControlCenterView: View {
     // MARK: - Row 4: Input & Track Options Pill
 
     private var optionsCard: some View {
-        let micEnabled = settings.recordMicrophone
-        let bothEnabled = settings.recordSystemAudio && settings.recordMicrophone
+        let isIdle = coordinator.state == .idle
+        let micEnabled = isIdle && settings.recordMicrophone
+        let bothEnabled = isIdle && settings.recordSystemAudio && settings.recordMicrophone
 
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
@@ -445,6 +452,73 @@ struct ControlCenterView: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
         .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    // MARK: - Now Playing Pill (shown while playing a recording)
+
+    @ViewBuilder
+    private var nowPlayingCard: some View {
+        if let url = audioPlayer.currentURL {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 32, height: 32)
+                    Image(systemName: audioPlayer.isPlaying ? "waveform" : "pause.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.0, green: 0.48, blue: 1.0))
+                }
+                .frame(width: 32, height: 32)
+                .drawingGroup()
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(url.deletingPathExtension().lastPathComponent)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text("\(formatPlaybackTime(audioPlayer.currentTime)) / \(formatPlaybackTime(audioPlayer.duration))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    audioPlayer.togglePlay(url: url)
+                } label: {
+                    Image(systemName: audioPlayer.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.16), in: Circle())
+                        .drawingGroup()
+                }
+                .buttonStyle(ControlCenterBounceButtonStyle())
+                .help(audioPlayer.isPlaying ? "Pause Playback" : "Resume Playback")
+
+                Button {
+                    audioPlayer.stop()
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.16), in: Circle())
+                        .drawingGroup()
+                }
+                .buttonStyle(ControlCenterBounceButtonStyle())
+                .help("Stop Playback")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .liquidGlass(in: Capsule())
+        }
+    }
+
+    private func formatPlaybackTime(_ time: TimeInterval) -> String {
+        let total = max(0, Int(time))
+        return String(format: "%02d:%02d", total / 60, total % 60)
     }
 
     // MARK: - Error Pill

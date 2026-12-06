@@ -64,9 +64,7 @@ final class AudioPlayerManager: NSObject, ObservableObject, AVAudioPlayerDelegat
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.isPlaying = false
-            self.currentTime = 0
-            self.stopProgressTimer()
+            self.stop()
         }
     }
 
