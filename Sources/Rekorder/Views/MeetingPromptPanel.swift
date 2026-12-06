@@ -168,14 +168,19 @@ final class MeetingPromptPanel: NSObject {
             title: content.primaryTitle,
             options: [.foreground]
         )
-        let secondaryAction = UNNotificationAction(
-            identifier: Self.secondaryActionID,
-            title: content.secondaryTitle,
-            options: []
-        )
+        var actions: [UNNotificationAction] = [primaryAction]
+        if content.secondaryTitle.caseInsensitiveCompare("OK") != .orderedSame {
+            actions.append(
+                UNNotificationAction(
+                    identifier: Self.secondaryActionID,
+                    title: content.secondaryTitle,
+                    options: []
+                )
+            )
+        }
         let category = UNNotificationCategory(
             identifier: Self.categoryID,
-            actions: [primaryAction, secondaryAction],
+            actions: actions,
             intentIdentifiers: [],
             options: [.customDismissAction]
         )
