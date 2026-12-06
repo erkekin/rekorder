@@ -47,6 +47,12 @@ Lives cleanly in your menu bar (no Dock icon) with a floating **macOS Control Ce
 - **macOS 15.0 (Sequoia)** or later (**macOS 26+** for native Liquid Glass)
 - **Xcode / Swift 6** toolchain (to build from source)
 
+## Download
+
+Download the latest `.dmg` from [GitHub Releases](https://github.com/erkekin/rekorder/releases), open it, and drag **Rekorder.app** into **Applications**.
+
+> **Note:** Rekorder is currently ad-hoc signed (not notarized). If macOS says the app can't be verified, run `xattr -cr /Applications/Rekorder.app` or open it via **System Settings → Privacy & Security → Open Anyway**.
+
 ## Build & Run
 
 ```bash
@@ -115,57 +121,6 @@ On first recording, macOS will ask for:
 - **Microphone** (`NSMicrophoneUsageDescription`) — only requested when Microphone recording is enabled.
 
 Meeting detection needs no extra permission: it only polls Core Audio's `kAudioProcessPropertyIsRunningInput` to see which apps are using the microphone, not their audio.
-
-## Architecture
-
-```
-Sources/
-├── Rekorder/                       # macOS SwiftUI app
-│   ├── Audio/
-│   │   ├── CoreAudioHelpers.swift      # Safe Core Audio property & process object helpers
-│   │   ├── SystemAudioTap.swift        # CATapDescription + private tap-only aggregate device
-│   │   ├── MicrophoneCapture.swift     # Direct Core Audio IOProc input capture with device selection
-│   │   ├── AudioMixerWriter.swift      # Real-time AVAudioConverter resampler, mixer & M4A/WAV writer
-│   │   ├── RecordingCoordinator.swift  # Recording lifecycle, timer, permissions & library scanner
-│   │   ├── MeetingDetector.swift       # Polls Core Audio for apps currently using the microphone
-│   │   ├── MeetingTracker.swift        # Meeting start/end debounce & auto-stop policy (unit tested)
-│   │   ├── AutoRecordController.swift  # Native macOS notifications, toolbar-anchored Liquid Glass fallback & auto-stop
-│   │   ├── RemoteControl.swift         # Answers CLI commands over the local control socket
-│   │   └── WidgetSyncController.swift  # Syncs live recorder state & recent captures to the desktop widget
-│   ├── Intents/
-│   │   └── RekorderIntents.swift       # AppIntents, RecordingAppEntity & AppShortcutsProvider (Spotlight + Shortcuts)
-│   ├── Models/
-│   │   ├── RecordingModels.swift       # Settings, formats, track modes, meeting apps & recording metadata
-│   │   └── AudioDevices.swift          # Live Core Audio device monitor + AirPods detection
-│   ├── Playback/
-│   │   └── AudioPlayerManager.swift    # AVAudioPlayer playback for Recordings Manager
-│   └── Views/
-│       ├── ControlCenterPanelController.swift # NSStatusItem, borderless floating NSPanel & window management
-│       ├── ControlCenterView.swift            # Control Center-style Liquid Glass menu bar UI
-│       ├── LiquidGlassSupport.swift           # macOS 26+ Liquid Glass modifiers, buttons & capsule level bars
-│       ├── RecordingsLibraryView.swift        # Date-grouped recordings manager with inline player
-│       ├── SettingsView.swift                 # Unified-toolbar settings (Recording & Meetings)
-│       ├── MeetingSettingsView.swift          # Detection options, silence timeout & editable meeting app list
-│       └── MeetingPromptPanel.swift           # Non-activating floating Liquid Glass prompt & auto-stop notices
-├── RekorderCore/                   # Shared library used by both the app and the CLI
-│   ├── RecordingLibrary.swift          # Scans recordings folder and groups multi-track files
-│   ├── RekorderDefaults.swift          # Shared app defaults & output directory lookup
-│   ├── ControlProtocol.swift           # JSON request/response types & socket path
-│   ├── ControlSocket.swift             # Unix domain socket server & client
-│   ├── RekorderCommand.swift           # CLI argument parsing, formatting & command dispatch
-│   └── WidgetState.swift               # Shared snapshot model & container storage for the desktop widget
-├── RekorderCLI/
-│   └── main.swift                      # Thin executable entry point for rekorder-cli
-└── RekorderWidget/
-    └── RekorderWidget.swift            # Small & Medium WidgetKit desktop widgets with interactive AppIntents
-
-Tests/RekorderTests/
-├── MeetingTrackerTests.swift       # Start/end debounce & meeting lifecycle tests
-├── AutoStopPolicyTests.swift       # Silence & post-meeting auto-stop policy tests
-├── MeetingAppTests.swift           # Bundle ID prefix matching tests
-├── RekorderCommandTests.swift      # CLI recording listing, JSON output & exit code tests
-└── ControlSocketTests.swift        # Unix socket protocol & remote control tests
-```
 
 ## License
 
