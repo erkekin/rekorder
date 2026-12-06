@@ -1,14 +1,14 @@
 # Rekorder
 
-A lightweight, native macOS audio recorder built with SwiftUI and **Core Audio Process Taps** (`AudioHardwareCreateProcessTap`) — capture **System Audio** and **Microphone** directly on macOS 15+ without installing any virtual audio drivers (no BlackHole, Soundflower, or Multi-Output Device hacks).
+A lightweight, native macOS **menu bar** audio recorder built with SwiftUI, **Liquid Glass**, and **Core Audio Process Taps** (`AudioHardwareCreateProcessTap`) — capture **System Audio** and **Microphone** directly on macOS 15+ without installing any virtual audio drivers (no BlackHole, Soundflower, or Multi-Output Device hacks).
 
-Designed to work seamlessly while listening on **AirPods** or any Bluetooth headphones, with automatic meeting detection and hands-free auto-stop.
+Lives cleanly in your menu bar (no Dock icon) with a floating **macOS Control Center-inspired Liquid Glass** panel, AirPods stereo protection, automatic meeting detection, and hands-free auto-stop.
 
 ## Screenshots
 
-| Main Recorder | Recording Settings |
+| Menu Bar Control Center | Recording Settings |
 | :---: | :---: |
-| ![Rekorder Main Window](docs/screenshots/main-window.png) | ![Rekorder Settings](docs/screenshots/settings.png) |
+| ![Rekorder Menu Bar Control Center](docs/screenshots/main-window.png) | ![Rekorder Settings](docs/screenshots/settings.png) |
 
 | Meeting Detection Settings | Recordings Manager |
 | :---: | :---: |
@@ -20,26 +20,29 @@ Designed to work seamlessly while listening on **AirPods** or any Bluetooth head
 
 ## Features
 
+- **Menu Bar App with Control Center Liquid Glass UI**:
+  - Runs as a Dock-free menu bar agent (`LSUIElement`) that opens a floating, borderless Control Center-style panel directly below the menu bar icon (native `.clear` Liquid Glass with interactive press/hover effects on macOS 26+, frosted material fallback on macOS 15).
+  - Toggle **System Audio**, **Microphone**, and **Meetings** directly from glass pills; start/pause/stop (`⌘R`) from the transport tile with live elapsed time; monitor real-time System and Mic audio levels; and switch Mic Input or Track Output without leaving the menu bar.
+  - Clicking the menu bar icon toggles the panel open/closed, and clicking outside or pressing `Esc` dismisses it. While recording, the menu bar shows a live red indicator and monospaced timer.
 - **AirPods & Bluetooth Friendly**: Uses a private, tap-only Core Audio Process Tap (`CATapDescription`) that captures system audio before it hits output hardware — works with AirPods, Bluetooth headphones, speakers, and external DACs without breaking volume controls.
 - **AirPods Stereo Quality Protection**:
   - Recording **System Audio only** keeps AirPods in full-quality **A2DP stereo**.
   - Recording **System Audio + Microphone** automatically prefers your Mac's built-in mic (configurable in Settings) so macOS doesn't downgrade AirPods to low-bandwidth hands-free (HFP) mode.
   - Direct Core Audio IOProc microphone capture (instead of `AVAudioEngine`) avoids configuration-change stops when switching input devices, and independent `AVAudioConverter` resampling cleanly mixes mismatched sample rates (e.g., 48 kHz stereo system audio + 16/24 kHz mono Bluetooth mic).
 - **Automatic Meeting Detection & Recording**:
-  - Watches for apps using the microphone (live mic-activity status is shown in both the main window and menu bar).
-  - When a configured meeting app (Zoom, Microsoft Teams, Slack, Webex, FaceTime, or a browser) holds the microphone for 3 seconds, a non-activating floating prompt offers to start recording — or starts immediately without asking if you enable **Auto-Start** in Settings.
+  - Watches for apps using the microphone (live mic-activity status is shown right in the **Meetings** pill and tooltip).
+  - When a configured meeting app (Zoom, Microsoft Teams, Slack, Webex, FaceTime, or a browser) holds the microphone for 3 seconds, a non-activating floating Liquid Glass prompt offers to start recording — or starts immediately without asking if you enable **Auto-Start** in Settings.
   - **Smart Auto-Stop**: Recordings started via meeting detection stop automatically once the meeting app releases the microphone and system audio has been quiet for 20 seconds, or after a configurable stretch of total silence (30s–10m, or never). A floating notice lets you reveal the saved file in Finder right away.
   - **Editable Meeting App List**: Add or remove apps in **Settings → Meetings** by picking from apps currently using the microphone, choosing any `.app` from `/Applications`, or restoring defaults.
 - **Merged or Separate Tracks**: Record System Audio and Microphone into a **Merged** stereo file, **Separate** `(System)` / `(Mic)` files, or **Both**.
 - **Flexible Formats**: Export **M4A (AAC 192 kbps)** or **WAV (24-bit Lossless PCM)** at **44.1 kHz** or **48 kHz**.
-- **Built-in Recordings Manager**: Browse past recordings organized by date (`~/Music/Rekorder/YYYY-MM-DD/`), play back with scrubber, rename, reveal in Finder, or move to Trash.
+- **Built-in Recordings Manager**: Open from the Control Center panel to browse past recordings organized by date (`~/Music/Rekorder/YYYY-MM-DD/`), play back with scrubber, rename, reveal in Finder, or move to Trash.
 - **Command-Line Tool (`rekorder`)**: Query recordings (`last`, `list`) and control the running app (`status`, `start`, `stop`, `pause`, `resume`) from your terminal, scripts, or AI agents with `--json` output and structured exit codes.
-- **Menu Bar Controls**: Start, pause, resume, or stop recordings, toggle sources, and see or toggle meeting detection directly from the menu bar (`⌘R` shortcut in main window).
 - **100% Local & Private**: Zero external dependencies, zero telemetry, unlimited recording duration.
 
 ## Requirements
 
-- **macOS 15.0 (Sequoia)** or later
+- **macOS 15.0 (Sequoia)** or later (**macOS 26+** for native Liquid Glass)
 - **Xcode / Swift 6** toolchain (to build from source)
 
 ## Build & Run
@@ -132,13 +135,13 @@ Sources/
 │   ├── Playback/
 │   │   └── AudioPlayerManager.swift    # AVAudioPlayer playback for Recordings Manager
 │   └── Views/
-│       ├── MainRecorderView.swift      # Main window with live dB meters, mic activity & source toggles
-│       ├── LevelMeterView.swift        # Segmented stereo level meter
-│       ├── RecordingsLibraryView.swift # Date-grouped recordings manager with inline player
-│       ├── SettingsView.swift          # Tabbed settings (Recording & Meetings)
-│       ├── MeetingSettingsView.swift   # Detection options, silence timeout & editable meeting app list
-│       ├── MeetingPromptPanel.swift    # Non-activating floating prompt & auto-stop/failure notices
-│       └── MenuBarView.swift           # Menu bar popover with recording & meeting detection controls
+│       ├── ControlCenterPanelController.swift # NSStatusItem, borderless floating NSPanel & window management
+│       ├── ControlCenterView.swift            # Control Center-style Liquid Glass menu bar UI
+│       ├── LiquidGlassSupport.swift           # macOS 26+ Liquid Glass modifiers, buttons & capsule level bars
+│       ├── RecordingsLibraryView.swift        # Date-grouped recordings manager with inline player
+│       ├── SettingsView.swift                 # Unified-toolbar settings (Recording & Meetings)
+│       ├── MeetingSettingsView.swift          # Detection options, silence timeout & editable meeting app list
+│       └── MeetingPromptPanel.swift           # Non-activating floating Liquid Glass prompt & auto-stop notices
 ├── RekorderCore/                   # Shared library used by both the app and the CLI
 │   ├── RecordingLibrary.swift          # Scans recordings folder and groups multi-track files
 │   ├── RekorderDefaults.swift          # Shared app defaults & output directory lookup

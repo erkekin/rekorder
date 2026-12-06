@@ -16,30 +16,56 @@ struct MeetingPromptView: View {
     let onSecondary: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: content.systemImage)
-                .font(.system(size: 26))
-                .foregroundStyle(.red)
+        LiquidGlassContainer(spacing: 8) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 36, height: 36)
+                    Image(systemName: content.systemImage)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.95, green: 0.24, blue: 0.23))
+                }
+                .frame(width: 36, height: 36)
+                .drawingGroup()
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(content.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Text(content.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(content.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(content.subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+
+                Spacer(minLength: 8)
+
+                Button(content.secondaryTitle, action: onSecondary)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .controlCenterGlassButton(shape: .capsule)
+
+                Button(action: onPrimary) {
+                    Text(content.primaryTitle)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .background(Color(red: 0.95, green: 0.24, blue: 0.23), in: Capsule())
+                        .drawingGroup()
+                }
+                .buttonStyle(ControlCenterBounceButtonStyle())
             }
-
-            Spacer(minLength: 8)
-
-            Button(content.secondaryTitle, action: onSecondary)
-            Button(content.primaryTitle, action: onPrimary)
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(width: 440)
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .padding(10)
         }
-        .padding(14)
-        .frame(width: 440)
+        .background(Color.clear)
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -66,21 +92,20 @@ final class MeetingPromptPanel {
 
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         panel.isReleasedWhenClosed = false
         panel.isFloatingPanel = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.appearance = NSAppearance(named: .darkAqua)
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            panel.standardWindowButton(button)?.isHidden = true
-        }
         panel.contentView = hostingView
         panel.setContentSize(size)
 
