@@ -310,28 +310,35 @@ final class AudioMixerWriter {
         }
     }
 
+    static func framesToWrite(
+        sysCount: Int,
+        micCount: Int,
+        lagThreshold: Int,
+        forceFlush: Bool
+    ) -> Int {
+        if forceFlush {
+            return max(sysCount, micCount)
+        }
+        let minCount = min(sysCount, micCount)
+        let excessFrames = max(0, max(sysCount, micCount) - lagThreshold)
+        return max(minCount, excessFrames)
+    }
+
     private func drainMixedIfPossible(forceFlush: Bool) {
         guard let mergedFile else { return }
 
         let sysCount = systemLeftQueue.count
         let micCount = micLeftQueue.count
 
-        let framesToWrite: Int
-        if forceFlush {
-            framesToWrite = max(sysCount, micCount)
-        } else {
-            // Mix overlapping frames immediately. If one stream lags > 0.25s behind,
-            // drain the excess so recording continues smoothly even if e.g. system audio is silent.
-            let minCount = min(sysCount, micCount)
-            let lagThreshold = Int(canonicalFormat.sampleRate * 0.25)
-            if minCount > 0 {
-                framesToWrite = minCount
-            } else if max(sysCount, micCount) > lagThreshold {
-                framesToWrite = max(sysCount, micCount) - lagThreshold
-            } else {
-                framesToWrite = 0
-            }
-        }
+        // Mix overlapping frames immediately, and also drain any excess above the
+        // 0.25s lag threshold even when the lagging stream has a small non-empty buffer.
+        let lagThreshold = Int(canonicalFormat.sampleRate * 0.25)
+        let framesToWrite = Self.framesToWrite(
+            sysCount: sysCount,
+            micCount: micCount,
+            lagThreshold: lagThreshold,
+            forceFlush: forceFlush
+        )
 
         guard framesToWrite > 0 else { return }
 
