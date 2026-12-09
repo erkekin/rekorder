@@ -349,16 +349,17 @@ final class AudioMixerWriter {
         let sysAvailable = min(framesToWrite, sysCount)
         let micAvailable = min(framesToWrite, micCount)
 
-        for i in 0..<framesToWrite {
-            let sL = i < sysAvailable ? systemLeftQueue[i] : 0
-            let sR = i < sysAvailable ? systemRightQueue[i] : 0
-            let mL = i < micAvailable ? micLeftQueue[i] : 0
-            let mR = i < micAvailable ? micRightQueue[i] : 0
-
-            // Soft-clipping limiter via tanh prevents harsh digital distortion when summing
-            dstL[i] = tanhf(sL + mL)
-            dstR[i] = tanhf(sR + mR)
-        }
+        Self.mixSamples(
+            systemLeft: systemLeftQueue,
+            systemRight: systemRightQueue,
+            sysAvailable: sysAvailable,
+            micLeft: micLeftQueue,
+            micRight: micRightQueue,
+            micAvailable: micAvailable,
+            framesToWrite: framesToWrite,
+            dstLeft: dstL,
+            dstRight: dstR
+        )
 
         if sysAvailable > 0 {
             systemLeftQueue.removeFirst(sysAvailable)
@@ -370,6 +371,50 @@ final class AudioMixerWriter {
         }
 
         try? mergedFile.write(from: mixBuffer)
+    }
+
+    static func mixSamples(
+        systemLeft: [Float],
+        systemRight: [Float],
+        sysAvailable: Int,
+        micLeft: [Float],
+        micRight: [Float],
+        micAvailable: Int,
+        framesToWrite: Int,
+        dstLeft: UnsafeMutablePointer<Float>,
+        dstRight: UnsafeMutablePointer<Float>
+    ) {
+        let overlap = min(sysAvailable, micAvailable)
+
+        // 1. Overlapping region: both system and mic samples are present (no per-sample bounds checks)
+        for i in 0..<overlap {
+            dstLeft[i] = tanhf(systemLeft[i] + micLeft[i])
+            dstRight[i] = tanhf(systemRight[i] + micRight[i])
+        }
+
+        // 2. Remaining system-only region (when sysAvailable > micAvailable)
+        if sysAvailable > overlap {
+            for i in overlap..<sysAvailable {
+                dstLeft[i] = tanhf(systemLeft[i])
+                dstRight[i] = tanhf(systemRight[i])
+            }
+        }
+
+        // 3. Remaining mic-only region (when micAvailable > sysAvailable)
+        if micAvailable > overlap {
+            for i in overlap..<micAvailable {
+                dstLeft[i] = tanhf(micLeft[i])
+                dstRight[i] = tanhf(micRight[i])
+            }
+        }
+
+        let covered = max(sysAvailable, micAvailable)
+        if framesToWrite > covered {
+            for i in covered..<framesToWrite {
+                dstLeft[i] = 0
+                dstRight[i] = 0
+            }
+        }
     }
 
     private static func computeNormalizedLevel(_ buffer: AVAudioPCMBuffer) -> Float {
