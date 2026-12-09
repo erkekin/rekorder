@@ -129,10 +129,10 @@ final class SystemAudioTap {
             return nil
         }
 
-        let bytesPerFrame = Int(format.streamDescription.pointee.mBytesPerFrame)
+        let bytesPerFrame = format.streamDescription.pointee.mBytesPerFrame
         guard bytesPerFrame > 0 else { return nil }
 
-        let frameCount = AVAudioFrameCount(Int(firstBuf.mDataByteSize) / bytesPerFrame)
+        let frameCount: AVAudioFrameCount = firstBuf.mDataByteSize / bytesPerFrame
         guard frameCount > 0, let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else {
             return nil
         }
