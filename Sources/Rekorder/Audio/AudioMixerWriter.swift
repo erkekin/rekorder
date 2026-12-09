@@ -49,6 +49,8 @@ final class AudioMixerWriter {
 
     private let onLevels: (AudioLevels) -> Void
     private var latestLevels = AudioLevels()
+    private var pendingSystemLevel: Float?
+    private var pendingMicLevel: Float?
     private var lastLevelReportTime: CFAbsoluteTime = 0
     private var lastSystemBufferTime: CFAbsoluteTime = 0
     private var lastMicBufferTime: CFAbsoluteTime = 0
@@ -126,6 +128,8 @@ final class AudioMixerWriter {
             guard let self else { return }
             self.isPausedFlag = paused
             if paused {
+                self.pendingSystemLevel = nil
+                self.pendingMicLevel = nil
                 self.latestLevels = AudioLevels(systemLevel: 0, micLevel: 0)
                 self.onLevels(self.latestLevels)
             }
@@ -139,8 +143,8 @@ final class AudioMixerWriter {
                 return
             }
 
-            let level = Self.computeNormalizedLevel(converted)
-            self.latestLevels.systemLevel = self.isPausedFlag ? 0 : level
+            let level = self.isPausedFlag ? 0 : Self.computeNormalizedLevel(converted)
+            self.pendingSystemLevel = max(self.pendingSystemLevel ?? 0, level)
             self.lastSystemBufferTime = CFAbsoluteTimeGetCurrent()
             self.reportLevelsIfNeeded()
 
@@ -164,8 +168,8 @@ final class AudioMixerWriter {
                 return
             }
 
-            let level = Self.computeNormalizedLevel(converted)
-            self.latestLevels.micLevel = self.isPausedFlag ? 0 : level
+            let level = self.isPausedFlag ? 0 : Self.computeNormalizedLevel(converted)
+            self.pendingMicLevel = max(self.pendingMicLevel ?? 0, level)
             self.lastMicBufferTime = CFAbsoluteTimeGetCurrent()
             self.reportLevelsIfNeeded()
 
@@ -398,10 +402,16 @@ final class AudioMixerWriter {
         let now = CFAbsoluteTimeGetCurrent()
         if now - lastLevelReportTime >= 0.04 { // ~25 fps smooth meter updates
             lastLevelReportTime = now
-            if now - lastSystemBufferTime > 0.5 {
+            if let sysPeak = pendingSystemLevel {
+                latestLevels.systemLevel = sysPeak
+                pendingSystemLevel = nil
+            } else if now - lastSystemBufferTime > 0.5 {
                 latestLevels.systemLevel = 0
             }
-            if now - lastMicBufferTime > 0.5 {
+            if let micPeak = pendingMicLevel {
+                latestLevels.micLevel = micPeak
+                pendingMicLevel = nil
+            } else if now - lastMicBufferTime > 0.5 {
                 latestLevels.micLevel = 0
             }
             onLevels(latestLevels)
