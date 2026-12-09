@@ -92,37 +92,51 @@ public enum RekorderCommand {
     """
 
     public static func run(_ arguments: [String], environment: RekorderEnvironment = .live) -> RekorderCommandResult {
-        var remaining = arguments
+        if arguments.isEmpty {
+            return .success(usage)
+        }
+
+        var remaining: [String] = []
         var json = false
         var limit: Int?
         var directory: URL?
 
-        func takeValue(after flag: String) -> String? {
-            guard let index = remaining.firstIndex(of: flag) else { return nil }
-            remaining.remove(at: index)
-            guard index < remaining.count else { return "" }
-            return remaining.remove(at: index)
-        }
-
-        if let index = remaining.firstIndex(of: "--json") {
-            remaining.remove(at: index)
-            json = true
-        }
-        if let value = takeValue(after: "--limit") {
-            guard let parsed = Int(value), parsed > 0 else {
-                return .failure("--limit needs a positive number.", exitCode: 2)
+        var index = 0
+        while index < arguments.count {
+            let arg = arguments[index]
+            switch arg {
+            case "--json":
+                json = true
+                index += 1
+            case "--limit":
+                guard index + 1 < arguments.count,
+                      let parsed = Int(arguments[index + 1]),
+                      parsed > 0 else {
+                    return .failure("--limit needs a positive number.", exitCode: 2)
+                }
+                limit = parsed
+                index += 2
+            case "--dir":
+                guard index + 1 < arguments.count else {
+                    return .failure("--dir needs a folder path.", exitCode: 2)
+                }
+                let value = arguments[index + 1]
+                guard !value.isEmpty, !value.hasPrefix("-") else {
+                    return .failure("--dir needs a folder path.", exitCode: 2)
+                }
+                directory = URL(fileURLWithPath: (value as NSString).expandingTildeInPath, isDirectory: true)
+                index += 2
+            default:
+                remaining.append(arg)
+                index += 1
             }
-            limit = parsed
-        }
-        if let value = takeValue(after: "--dir") {
-            guard !value.isEmpty else {
-                return .failure("--dir needs a folder path.", exitCode: 2)
-            }
-            directory = URL(fileURLWithPath: (value as NSString).expandingTildeInPath, isDirectory: true)
         }
 
         guard let command = remaining.first else {
-            return .success(usage)
+            if directory != nil {
+                return .failure("--dir needs a folder path.", exitCode: 2)
+            }
+            return .failure("Missing command.\n\n\(usage)", exitCode: 2)
         }
         guard remaining.count == 1 else {
             return .failure("Unexpected argument: \(remaining[1])\n\n\(usage)", exitCode: 2)

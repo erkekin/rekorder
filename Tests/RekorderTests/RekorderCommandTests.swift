@@ -118,6 +118,10 @@ final class RekorderCommandTests: XCTestCase {
         XCTAssertEqual(RekorderCommand.run(["list", "--limit", "zero"]).exitCode, 2)
         XCTAssertEqual(RekorderCommand.run(["list", "extra"]).exitCode, 2)
         XCTAssertEqual(RekorderCommand.run(["last", "--dir"]).exitCode, 2)
+        XCTAssertEqual(RekorderCommand.run(["--dir", "status"]).exitCode, 2)
+        XCTAssertEqual(RekorderCommand.run(["--dir", "--json", "list"]).exitCode, 2)
+        XCTAssertEqual(RekorderCommand.run(["list", "--dir", "--json"]).exitCode, 2)
+        XCTAssertEqual(RekorderCommand.run(["--json"]).exitCode, 2)
     }
 
     func testHelpAndNoArgumentsPrintUsage() {
