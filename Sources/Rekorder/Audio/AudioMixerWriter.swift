@@ -48,6 +48,7 @@ final class AudioMixerWriter {
     private var isClosed = false
 
     private let onLevels: (AudioLevels) -> Void
+    private let now: () -> CFAbsoluteTime
     private var latestLevels = AudioLevels()
     private var pendingSystemLevel: Float?
     private var pendingMicLevel: Float?
@@ -63,6 +64,7 @@ final class AudioMixerWriter {
         sampleRate: Double,
         recordSystem: Bool,
         recordMic: Bool,
+        now: @escaping () -> CFAbsoluteTime = CFAbsoluteTimeGetCurrent,
         onLevels: @escaping (AudioLevels) -> Void
     ) throws {
         guard let canonical = AVAudioFormat(
@@ -79,6 +81,7 @@ final class AudioMixerWriter {
         self.trackMode = trackMode
         self.recordSystem = recordSystem
         self.recordMic = recordMic
+        self.now = now
         self.onLevels = onLevels
 
         try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
@@ -145,7 +148,7 @@ final class AudioMixerWriter {
 
             let level = self.isPausedFlag ? 0 : Self.computeNormalizedLevel(converted)
             self.pendingSystemLevel = max(self.pendingSystemLevel ?? 0, level)
-            self.lastSystemBufferTime = CFAbsoluteTimeGetCurrent()
+            self.lastSystemBufferTime = self.now()
             self.reportLevelsIfNeeded()
 
             guard !self.isPausedFlag else { return }
@@ -170,7 +173,7 @@ final class AudioMixerWriter {
 
             let level = self.isPausedFlag ? 0 : Self.computeNormalizedLevel(converted)
             self.pendingMicLevel = max(self.pendingMicLevel ?? 0, level)
-            self.lastMicBufferTime = CFAbsoluteTimeGetCurrent()
+            self.lastMicBufferTime = self.now()
             self.reportLevelsIfNeeded()
 
             guard !self.isPausedFlag else { return }
@@ -184,6 +187,10 @@ final class AudioMixerWriter {
                 self.drainMixedIfPossible(forceFlush: false)
             }
         }
+    }
+
+    func flushProcessingQueue() {
+        processingQueue.sync {}
     }
 
     func finish() -> OutputFiles {
@@ -399,7 +406,7 @@ final class AudioMixerWriter {
     }
 
     private func reportLevelsIfNeeded() {
-        let now = CFAbsoluteTimeGetCurrent()
+        let now = self.now()
         if now - lastLevelReportTime >= 0.04 { // ~25 fps smooth meter updates
             lastLevelReportTime = now
             if let sysPeak = pendingSystemLevel {
